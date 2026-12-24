@@ -16,6 +16,9 @@ export const fr = {
     login: "Se connecter",
     loginShort: "Connexion",
     space: "Mon espace",
+    sellerSpace: "Espace vendeur",
+    myShop: "Ma boutique",
+    toClient: "Espace client",
   },
   footer: {
     tagline: "Les grands marchés africains dans votre poche.",
@@ -115,6 +118,12 @@ export const fr = {
   login: {
     title: "Se connecter",
     contactTitle: "Contacter le vendeur",
+    as: "Je me connecte comme",
+    spaces: { client: "Client", seller: "Vendeur" },
+    switchIntro: {
+      client: "Pour passer à l’espace client, confirmez que c’est bien vous avec un code.",
+      seller: "Pour ouvrir votre espace vendeur, confirmez que c’est bien vous avec un code.",
+    },
     codeTitle: "Entrez le code",
     profileTitle: "Votre prénom",
     readyTitle: "C’est prêt",
@@ -159,8 +168,7 @@ export const fr = {
     create: "Créer mon compte",
     welcome: (name: string) =>
       `Bienvenue ${name}, vous êtes connecté. Vos favoris et vos contacts sont enregistrés sur votre compte.`,
-    welcomeShop: (shop: string) =>
-      `Bienvenue, ${shop}. Ce compte est celui de votre boutique : vous êtes connecté comme vendeur et comme client.`,
+    welcomeShop: (shop: string) => `Bienvenue, ${shop}. Vous êtes dans votre espace vendeur.`,
     errors: {
       rate_limited: "Trop de codes demandés. Réessayez dans une heure.",
       over_sms_send_rate_limit: "Un code vient de partir. Patientez 30 secondes avant d’en demander un autre.",
@@ -173,8 +181,7 @@ export const fr = {
         "Ce numéro est déjà lié à un autre compte. Pour l’utiliser, déconnectez-vous puis connectez-vous avec ce numéro.",
     } as Record<string, string>,
     toSpace: "Aller à Mon espace",
-    toShop: "Voir ma boutique",
-    asClient: "Continuer comme client",
+    toShop: "Ouvrir mon espace vendeur",
   },
   contact: {
     intro: "WhatsApp va s’ouvrir avec ce message, que vous pourrez modifier :",
@@ -220,7 +227,7 @@ export const fr = {
     sellText: "Ajoutez une boutique à votre compte, sans refaire vérifier votre numéro.",
     sell: "Devenir vendeur",
     shopTitle: "Vous avez aussi une boutique :",
-    manageShop: "Gérer ma boutique",
+    manageShop: "Me connecter à mon espace vendeur",
     shopHidden: "elle sera visible après sa vérification.",
     tabs: {
       favoris: "Favoris",
@@ -274,6 +281,8 @@ export const fr = {
       "Ajoutez vos produits, avec leurs photos.",
     ],
     login: "Se connecter avec mon numéro",
+    already: "J’ai déjà une boutique : me connecter",
+    hasShop: (name: string) => `Vous avez déjà une boutique : ${name}.`,
     finishProfile: "Terminer mon inscription",
     testing: "Compte d’essai : votre numéro n’est pas vérifié. Il devra l’être avant l’ouverture au public.",
     closed: (country: string) => `Les inscriptions de vendeurs ne sont pas encore ouvertes ${country}.`,
@@ -288,7 +297,14 @@ export const fr = {
   },
   seller: {
     title: "Ma boutique",
-    tabs: { home: "Tableau de bord", products: "Mes produits", reviews: "Avis", profile: "Profil" },
+    tabs: {
+      home: "Tableau de bord",
+      products: "Mes produits",
+      reviews: "Avis",
+      profile: "Profil",
+      notifications: "Notifications",
+      account: "Compte",
+    },
     statuses: {
       draft: {
         label: "À vérifier",
@@ -303,7 +319,15 @@ export const fr = {
     profileTitle: "Profil de la boutique",
     reason: (reason: string) => `Motif : ${reason}`,
     verify: "Envoyer ma pièce",
-    seeShop: "Voir ma boutique",
+    seeShop: "Voir comme un client",
+    preview: {
+      title: "Aperçu de votre boutique",
+      live: "Voici ce que voient les clients. Les produits masqués n’y figurent pas.",
+      hidden: "Voici ce que verront les clients après la vérification. Pour l’instant, vous seul voyez cette page.",
+      back: "Revenir à la gestion",
+      publicPage: "Ouvrir la page publique",
+      unverified: "Pas encore vérifiée",
+    },
     period: (days: number) => `${days} jours`,
     periodLabel: "Période",
     stats: {

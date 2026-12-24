@@ -18,6 +18,7 @@ type P = {
   sizes: string[];
   sizeLabel: string;
   sellerId: string;
+  sellerSlug: string;
   url: string;
 };
 
@@ -26,7 +27,8 @@ export function ProductActions({ p }: { p: P }) {
   const { openLogin, closeLogin, toast } = useApp();
   const [size, setSize] = useState<string | null>(null);
   const [window_, setWindow] = useState<"contact" | "share" | null>(null);
-  const logged = !!session?.has_profile;
+  const logged = !!session?.has_profile && session.space === "client";
+  const own = session?.shop?.slug === p.sellerSlug;
 
   const ready = (
     <ContactReady
@@ -62,13 +64,17 @@ export function ProductActions({ p }: { p: P }) {
       <div className="flex flex-wrap gap-2.5">
         <button
           type="button"
-          onClick={() => (logged ? setWindow("contact") : openLogin({ kind: "contact", ready }))}
+          onClick={() => {
+            if (own) return toast(t.errors.own_shop);
+            if (logged) setWindow("contact");
+            else openLogin({ kind: "contact", ready });
+          }}
           className={`${btn.contact} flex-[1_1_240px]`}
         >
           <Bubble />
           {t.product.contact}
         </button>
-        <FavoriteButton id={p.id} on={!!session?.favorites.includes(p.id)} logged={logged} />
+        <FavoriteButton id={p.id} on={!!session?.favorites.includes(p.id)} logged={logged} own={own} />
         <button type="button" onClick={() => setWindow("share")} aria-label={t.product.share} className={round}>
           <ShareIcon />
         </button>
@@ -83,7 +89,7 @@ export function ProductActions({ p }: { p: P }) {
   );
 }
 
-function FavoriteButton({ id, on, logged }: { id: string; on: boolean; logged: boolean }) {
+function FavoriteButton({ id, on, logged, own }: { id: string; on: boolean; logged: boolean; own: boolean }) {
   const { openLogin, toast } = useApp();
   const [shown, show] = useOptimistic(on);
   const [, start] = useTransition();
@@ -93,6 +99,7 @@ function FavoriteButton({ id, on, logged }: { id: string; on: boolean; logged: b
       aria-pressed={shown}
       aria-label={t.product.favorite}
       onClick={() => {
+        if (own) return toast(t.errors.own_shop);
         if (!logged) return openLogin();
         start(async () => {
           show(!shown);

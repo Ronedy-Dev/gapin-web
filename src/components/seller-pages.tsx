@@ -2,6 +2,8 @@ import Link from "next/link";
 import { t } from "@/i18n";
 import { myShop, type MyShop } from "@/server/my-shop";
 import { Suspense } from "react";
+import { SELLER_KINDS } from "@/lib/space";
+import { createClient } from "@/lib/supabase/server";
 import { identityOpen } from "@/server/identity";
 import { isTestAccount } from "@/server/test-account";
 import { btn, Crumbs, h1, input, label, Notice } from "./ui";
@@ -15,6 +17,8 @@ const TABS: Record<Tab, string> = {
   products: "/ma-boutique/produits",
   reviews: "/ma-boutique/avis",
   profile: "/ma-boutique/profil",
+  notifications: "/ma-boutique/notifications",
+  account: "/ma-boutique/compte",
 };
 
 /** Cadre commun des pages « Ma boutique » : fil d'Ariane, rubriques, puis le contenu une fois la boutique lue. */
@@ -43,12 +47,20 @@ export function SellerPage({
 
 async function Content({ tab, render }: { tab?: Tab; render: (shop: MyShop) => React.ReactNode }) {
   const shop = await myShop();
-  if (shop.blocked)
+  // Le compte (données, déconnexion) reste accessible quand la boutique est suspendue
+  if (shop.blocked && tab !== "account")
     return (
       <Notice>
         <p>{t.seller.statuses.suspended.text}</p>
       </Notice>
     );
+  const unread = await (
+    await createClient()
+  )
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .in("kind", [...SELLER_KINDS, "message"])
+    .is("read_at", null);
   return (
     <>
       <nav
@@ -63,10 +75,11 @@ async function Content({ tab, render }: { tab?: Tab; render: (shop: MyShop) => R
             className="flex h-[46px] flex-none items-center border-b-3 border-transparent px-3.5 text-[15px] font-medium aria-[current=page]:border-action aria-[current=page]:font-semibold"
           >
             {t.seller.tabs[x]}
+            {x === "notifications" && !!unread.count && <span className="ml-1 text-ardoise">({unread.count})</span>}
           </Link>
         ))}
       </nav>
-      {render(shop)}
+      {render(shop as MyShop)}
     </>
   );
 }

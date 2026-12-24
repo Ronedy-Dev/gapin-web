@@ -3,13 +3,14 @@
 import { createContext, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { t } from "@/i18n";
+import type { Space } from "@/lib/space";
 import type { Session } from "@/server/session";
 import type { LoginOptions } from "./login-flow";
 
 // Chargée seulement à l'ouverture : la page reste légère
 const LoginDialog = dynamic(() => import("./login-dialog"));
 
-export type Purpose = { kind: "login" } | { kind: "contact"; ready: React.ReactNode };
+export type Purpose = { kind: "login"; space?: Space } | { kind: "contact"; ready: React.ReactNode };
 type App = {
   session: Promise<Session | null>;
   toast: (text: string) => void;
@@ -37,7 +38,7 @@ export function Providers({
   const [purpose, setPurpose] = useState<Purpose | null>(null);
   const [used, setUsed] = useState(false);
   const [message, setMessage] = useState("");
-  const openLogin = useCallback((p: Purpose = { kind: "login" }) => {
+  const openLogin = useCallback((p: Purpose = { kind: "login", space: "client" }) => {
     setUsed(true);
     setPurpose(p);
   }, []);

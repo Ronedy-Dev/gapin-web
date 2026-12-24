@@ -7,11 +7,12 @@ import { AddPhone } from "@/components/add-phone";
 import { SellLogin } from "@/components/sell-login";
 import { ActionForm } from "@/components/seller-forms";
 import { CategorySelect, field, hint } from "@/components/seller-pages";
-import { btn, Crumbs, h1, input, Notice } from "@/components/ui";
+import { btn, Crumbs, h1, input, Notice, textLink } from "@/components/ui";
 import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
 import { inCountry } from "@/lib/format";
 import { platformStatus } from "@/lib/platform";
+import { signInTo } from "@/lib/space";
 import { createClient } from "@/lib/supabase/server";
 import { categories } from "@/server/catalog";
 import { phoneStep } from "@/server/phone-pending";
@@ -23,12 +24,31 @@ export const metadata: Metadata = { title: "Vendre sur Gapin" };
 /** Ce qui manque avant d'ouvrir une boutique, puis le formulaire. La base revérifie chaque condition. */
 async function Start() {
   const [session, status, { country }] = await Promise.all([getSession(), platformStatus(), currentCountry()]);
-  if (session?.shop) redirect("/ma-boutique");
+  if (session?.space === "seller") redirect("/ma-boutique");
+  if (session?.shop)
+    return (
+      <Notice>
+        <p>{t.sellPage.hasShop(session.shop.name)}</p>
+        <Link href={signInTo("seller")} className={btn.green}>
+          {t.space.manageShop}
+        </Link>
+      </Notice>
+    );
   const phoneChannels = status.code_channels.filter((c) => c !== "email");
   const phone = session?.login?.startsWith("+") ? session.login : null;
   // Compte d'essai : il ouvre sa boutique sans numéro vérifié, tant que les codes ne sont pas ouverts
   const testing = !!session?.has_profile && !phone && (await isTestAccount());
-  if (!phone && !phoneChannels.length && !testing) return <Notice>{t.sellPage.soon}</Notice>;
+  if (!phone && !phoneChannels.length && !testing)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <Notice>{t.sellPage.soon}</Notice>
+        {!session && (
+          <Link href={signInTo("seller")} className={textLink}>
+            {t.sellPage.already}
+          </Link>
+        )}
+      </div>
+    );
   if (!session) return <SellLogin />;
   if (!session.has_profile)
     return (

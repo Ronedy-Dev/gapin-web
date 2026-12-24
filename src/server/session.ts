@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import type { Space } from "@/lib/space";
+import { readSpace } from "./space";
 
 const schema = z.object({
   name: z.string().nullable(),
@@ -13,12 +15,17 @@ const schema = z.object({
   favorites: z.array(z.string()),
   follows: z.array(z.string()),
 });
-export type Session = z.infer<typeof schema>;
+/**
+ * `space` : l'espace ouvert par la dernière authentification. Sans boutique, toujours client.
+ * `null` : compte avec boutique dont l'espace n'est pas établi ; il faut se reconnecter.
+ */
+export type Session = z.infer<typeof schema> & { space: Space | null };
 
 /** Compte connecté, en un seul appel vérifié par la base. `null` pour un visiteur (aucun appel). */
 export const getSession = cache(async (): Promise<Session | null> => {
   if (!(await cookies()).getAll().some((c) => c.name.startsWith("sb-"))) return null;
   const { data, error } = await (await createClient()).rpc("my_session");
   if (error || !data) return null;
-  return schema.parse(data);
+  const session = schema.parse(data);
+  return { ...session, space: session.shop ? await readSpace() : "client" };
 });

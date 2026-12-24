@@ -2,11 +2,23 @@
 
 import { useMemo, useState } from "react";
 import { t } from "@/i18n";
+import type { Space } from "@/lib/space";
 import { LoginDone } from "./login-done";
 import { LoginFlow, type LoginOptions } from "./login-flow";
 import type { LoginState } from "./login-state";
 
-export function LoginPage({ initial, options }: { initial: LoginState; options: LoginOptions }) {
+export function LoginPage({
+  initial,
+  options,
+  space,
+  switching,
+}: {
+  initial: LoginState;
+  options: LoginOptions;
+  space?: Space;
+  /** Déjà connecté dans l'autre espace : on explique pourquoi un code est redemandé. */
+  switching?: boolean;
+}) {
   const [step, setStep] = useState(initial.step);
   const ready = useMemo(
     () => Object.assign(Promise.resolve(options), { status: "fulfilled", value: options }),
@@ -24,7 +36,8 @@ export function LoginPage({ initial, options }: { initial: LoginState; options: 
       <LoginFlow
         options={ready}
         initial={initial}
-        intro={t.login.intro}
+        intro={switching && space ? t.login.switchIntro[space] : t.login.intro}
+        space={space}
         onStep={setStep}
         done={(state) => <LoginDone state={state} />}
       />

@@ -21,6 +21,7 @@ const pendingSchema = z.object({
   target: z.string().max(254),
   country: z.string().max(2),
   sentAt: z.number(),
+  space: z.enum(["client", "seller"]).optional(),
 });
 export type Pending = z.infer<typeof pendingSchema>;
 const TEN_MINUTES = 600_000;

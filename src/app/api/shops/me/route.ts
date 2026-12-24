@@ -14,7 +14,7 @@ const body = z
 
 // Nom, marché ou WhatsApp : la boutique est retirée jusqu'à revérification (règle appliquée par la base)
 export const PATCH = handle(async (request: Request) => {
-  const { supabase, userId } = await requireUser(request);
+  const { supabase, userId } = await requireUser(request, "seller");
   const input = await readJson(request, body);
   const id = await myShopId(supabase);
   await changeShop(userId, id, input);

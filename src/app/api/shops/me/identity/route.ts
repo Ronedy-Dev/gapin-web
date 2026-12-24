@@ -22,7 +22,7 @@ const fields = z.object({
 });
 
 export const POST = handle(async (request: Request) => {
-  const { supabase, userId } = await requireUser(request);
+  const { supabase, userId } = await requireUser(request, "seller");
   if (!identityOpen() && (await supabase.rpc("my_test_account")).data !== true)
     throw new ApiError(503, "identity_closed");
   const length = Number(request.headers.get("content-length"));

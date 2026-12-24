@@ -4,17 +4,16 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { chooseCountry } from "@/app/actions/client";
 import { CardsSkeleton, ProductCard, SellerCard } from "@/components/cards";
-import { AddPhone } from "@/components/add-phone";
-import { MarkRead } from "@/components/mark-read";
-import { AccountExit, RateButton } from "@/components/space";
+import { AccountData, LanguageField, Phone } from "@/components/account";
+import { NotificationList } from "@/components/notification-list";
+import { RateButton } from "@/components/space";
 import { btn, Crumbs, h1, input, label, Notice, productGrid, shopGrid, textLink } from "@/components/ui";
-import { LANGUAGES, t } from "@/i18n";
+import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
 import { shortDate } from "@/lib/format";
-import { platformStatus } from "@/lib/platform";
+import { SELLER_KINDS, signInTo } from "@/lib/space";
 import { createClient } from "@/lib/supabase/server";
 import { cardsOf, shopCardsOf } from "@/server/catalog";
-import { phoneStep } from "@/server/phone-pending";
 import { getSession, type Session } from "@/server/session";
 
 export const metadata: Metadata = { title: "Mon espace – Gapin" };
@@ -25,6 +24,7 @@ type Tab = (typeof TABS)[number];
 async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchParams">) {
   const session = await getSession();
   if (!session?.has_profile) redirect("/connexion");
+  if (session.space !== "client") redirect(signInTo("client"));
   const asked = (await searchParams).rubrique;
   const tab: Tab = TABS.find((x) => x === asked) ?? "favoris";
   const supabase = await createClient();
@@ -33,6 +33,7 @@ async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchPar
     supabase
       .from("notifications")
       .select("id, kind, title, body, link, read_at, created_at")
+      .not("kind", "in", `(${SELLER_KINDS.join(",")})`)
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -114,60 +115,8 @@ async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchPar
         ) : (
           <Notice>{t.space.noReviews}</Notice>
         ))}
-      {tab === "notifications" && <Notifications list={notifications.data} />}
+      {tab === "notifications" && <NotificationList list={notifications.data} />}
       {tab === "reglages" && <Settings login={session.login} />}
-    </>
-  );
-}
-
-/** Page à ouvrir quand la notification n'en désigne pas. */
-const LINKS: Record<string, string> = {
-  follower: "/ma-boutique",
-  review: "/ma-boutique/avis",
-  verification: "/ma-boutique",
-  moderation: "/ma-boutique",
-};
-
-type Notification = {
-  id: string;
-  kind: string;
-  title: string;
-  body: string | null;
-  link: string | null;
-  read_at: string | null;
-  created_at: string;
-};
-
-function Notifications({ list }: { list: Notification[] }) {
-  if (!list.length) return <Notice>{t.space.noNotifications}</Notice>;
-  return (
-    <>
-      <MarkRead />
-      <ul className="flex flex-col divide-y divide-brume overflow-hidden rounded-2xl border border-brume">
-        {list.map((n) => {
-          const href = n.link ?? LINKS[n.kind];
-          return (
-            <li key={n.id} className={`px-4 py-3.5 text-sm leading-normal break-words ${n.read_at ? "" : "bg-menthe"}`}>
-              <p className="text-[15px] font-semibold">
-                {!n.read_at && <span className="mr-1.5 text-sapin">{t.space.unread} ·</span>}
-                {n.title}
-              </p>
-              {n.body && <p>{n.body}</p>}
-              <p className="text-ardoise">
-                {shortDate(n.created_at)}
-                {href && (
-                  <>
-                    {" · "}
-                    <Link href={href} className={textLink}>
-                      {t.space.open}
-                    </Link>
-                  </>
-                )}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
     </>
   );
 }
@@ -191,7 +140,7 @@ function ShopBanner({ shop }: { shop: Session["shop"] }) {
         <strong className="font-semibold">{t.space.shopTitle}</strong> {shop.name}
         {shop.status !== "verified" && `, ${t.space.shopHidden}`}
       </span>
-      <Link href="/ma-boutique" className={btn.navy}>
+      <Link href={signInTo("seller")} className={btn.navy}>
         {t.space.manageShop}
       </Link>
     </div>
@@ -233,40 +182,13 @@ async function Follows({ ids }: { ids: string[] }) {
   );
 }
 
-async function Phone({ login }: { login: string | null }) {
-  const channels = (await platformStatus()).code_channels.filter((c) => c !== "email");
-  const number = login?.startsWith("+") ? login : null;
-  return (
-    <section className="flex flex-col gap-3 border-t border-brume pt-4">
-      <h2 className="font-titre text-lg font-semibold">{t.phone.title}</h2>
-      {number ? (
-        <p>{t.phone.current(number)}</p>
-      ) : channels.length ? (
-        <AddPhone channels={channels} initial={await phoneStep()} />
-      ) : (
-        <p className="text-sm text-ardoise">{t.phone.soon}</p>
-      )}
-    </section>
-  );
-}
-
 async function Settings({ login }: { login: string | null }) {
   const { country, all } = await currentCountry();
-  const row = `${label} flex flex-col gap-1.5`;
   return (
     <div className="flex max-w-[520px] flex-col gap-4">
       <form action={chooseCountry} className="flex flex-col items-start gap-4">
-        <label className={`${row} w-full`}>
-          {t.space.language}
-          <select className={input} defaultValue="fr">
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code} disabled={!l.open}>
-                {l.open ? l.name : t.space.soon(l.name)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`${row} w-full`}>
+        <LanguageField />
+        <label className={`${label} flex w-full flex-col gap-1.5`}>
           {t.space.country}
           <select name="country" className={input} defaultValue={country.code}>
             {all.map((c) => (
@@ -279,12 +201,7 @@ async function Settings({ login }: { login: string | null }) {
         <button className={btn.navy}>{t.space.save}</button>
       </form>
       <Phone login={login} />
-      <div className="flex flex-col items-start gap-2.5 border-t border-brume pt-4">
-        <a href="/api/moi/export" download className={btn.outline}>
-          {t.space.export}
-        </a>
-        <AccountExit />
-      </div>
+      <AccountData />
     </div>
   );
 }

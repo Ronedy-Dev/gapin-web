@@ -772,8 +772,12 @@ check("adresse de boutique lisible", slug.startsWith(`baskets-essai-${run}-`), s
 sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
      where id = '${seller.user.id}'`);
 const sellerWeb = browser();
-await sellerWeb.get("/connexion");
-await sellerWeb.submit("/connexion", 'name="contact"', { intent: "send", channel: "whatsapp", contact: P(0) });
+await sellerWeb.get("/connexion?espace=vendeur");
+await sellerWeb.submit("/connexion?espace=vendeur", 'name="contact"', {
+  intent: "send",
+  channel: "whatsapp",
+  contact: P(0),
+});
 await pause(300);
 const step = await sellerWeb.submit("/connexion", 'name="code"', {
   intent: "verify",
@@ -898,10 +902,10 @@ done = await sellerWeb.act("report", [
   })(),
 ]);
 check("avis abusif signalé par le vendeur", done.value?.ok === true, done.reply.slice(0, 300));
-page = await sellerWeb.get("/mon-espace?rubrique=notifications");
+page = await sellerWeb.get("/ma-boutique/notifications");
 check("notification du nouvel avis", page.text.includes("Nouvel avis") && page.html.includes("/ma-boutique/avis"));
 done = await sellerWeb.act("markNotificationsRead", []);
-page = await sellerWeb.get("/mon-espace?rubrique=notifications");
+page = await sellerWeb.get("/ma-boutique/notifications");
 check("notifications marquées comme lues", !page.text.includes("Nouveau ·"));
 // Boutique non visible : aucun produit ne doit être annoncé « En ligne »
 page = await sellerWeb.get("/ma-boutique/produits");
@@ -914,7 +918,78 @@ check(
     !page.text.includes("En ligne") &&
     page.html.includes("/ma-boutique/verification"),
 );
+// Aperçu : la boutique telle qu'un client la verra, avant même la vérification, pour son seul vendeur
+page = await sellerWeb.get("/ma-boutique/apercu");
+check(
+  "aperçu avant vérification : produit visible, bandeau, boutons inactifs",
+  page.text.includes("Aperçu de votre boutique") &&
+    page.html.includes(`/ma-boutique/apercu/${product}`) &&
+    page.text.includes("Pas encore vérifiée") &&
+    /<button[^>]*disabled[^>]*>Suivre/.test(page.html),
+  page.text.slice(0, 300),
+);
+page = await sellerWeb.get(`/ma-boutique/apercu/${product}`);
+check("aperçu de la fiche", page.text.includes("Contacter") && page.text.includes("Aperçu de votre boutique"));
+check("aperçu fermé à un client", !(await site.get("/ma-boutique/apercu")).html.includes(`apercu/${product}`));
+check("boutique non vérifiée : page publique introuvable", !(await browser().get(boutique)).html.includes(title));
+sql(`update public.products set status = 'hidden' where id = '${product}'`);
+page = await sellerWeb.get("/ma-boutique/apercu");
+check("aperçu : produit masqué absent", !page.html.includes(`apercu/${product}`));
+sql(`update public.products set status = 'active' where id = '${product}'`);
 sql(`update public.sellers set status = 'verified' where id = '${S}'`);
+
+// --- Deux espaces étanches : on ne passe de l'un à l'autre qu'avec un nouveau code -----------------
+const goesTo = (r, space) => (r.location ?? r.html).includes(`/connexion?espace=${space}`);
+page = await sellerWeb.get("/mon-espace");
+check("vendeur : l'espace client demande un code", goesTo(page, "client") && !page.text.includes("Favoris ("));
+page = await sellerWeb.get("/ma-boutique");
+check(
+  "vendeur : ni « Vendre sur Gapin » ni « Mon espace »",
+  page.text.includes("Espace vendeur") && !/Vendre sur Gapin|Mon espace/.test(page.text),
+  page.text.slice(0, 300),
+);
+done = await sellerWeb.act("contactSeller", [S, product, "42"]);
+check("vendeur : contacter comme client refusé", !!done.value?.error && !done.value.url);
+done = await sellerWeb.act("toggle", ["favorite", product, true]);
+check("vendeur : favori refusé", !!done.value?.error);
+page = await sellerWeb.get("/ma-boutique/compte");
+check("vendeur : ses données et la déconnexion", page.text.includes("Télécharger mes données"));
+const sealed = sellerWeb.jar.get("gapin_espace");
+sellerWeb.jar.delete("gapin_espace");
+page = await sellerWeb.get("/ma-boutique");
+check("sans l'espace scellé : boutique fermée", goesTo(page, "vendeur"));
+page = await sellerWeb.get("/mon-espace");
+check("sans l'espace scellé : espace client fermé aussi", goesTo(page, "client"));
+done = await sellerWeb.act("setProductStatus", [product, "hidden"]);
+check("sans l'espace scellé : gestion refusée", !!done.value?.error, done.reply.slice(0, 300));
+site.jar.set("gapin_espace", sealed);
+page = await site.get("/mon-espace");
+check("espace d'une autre session sans effet sur un client", page.text.includes("Ana"));
+sellerWeb.jar.set("gapin_espace", sealed);
+page = await sellerWeb.get("/ma-boutique");
+check("espace de sa session reconnu", page.text.includes(shopName));
+// Passage côté client : nouveau code sur le même compte
+sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
+     where id = '${seller.user.id}'`);
+sql("delete from private.rate_limits");
+await sellerWeb.get("/connexion?espace=client");
+await sellerWeb.submit("/connexion?espace=client", 'name="contact"', {
+  intent: "send",
+  channel: "whatsapp",
+  contact: P(0),
+});
+await pause(300);
+await sellerWeb.submit("/connexion?espace=client", 'name="code"', {
+  intent: "verify",
+  code: sentCodes(P(0)).at(-1)?.code,
+});
+page = await sellerWeb.get("/mon-espace");
+check("après un nouveau code : espace client ouvert", page.text.includes("Vendeur") && page.text.includes("Favoris"));
+page = await sellerWeb.get("/ma-boutique");
+check("et la boutique est refermée", goesTo(page, "vendeur"));
+sellerWeb.jar.set("gapin_espace", sealed);
+page = await sellerWeb.get("/ma-boutique");
+check("ancien espace vendeur rejoué : refusé", goesTo(page, "vendeur"));
 const complaint = new FormData();
 complaint.set("reason", sql("select min(id) from public.report_reasons"));
 done = await site.act("report", ["seller", S, complaint]);

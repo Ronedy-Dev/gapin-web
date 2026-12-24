@@ -122,11 +122,9 @@ async function Dashboard({ shop, searchParams }: { shop: MyShop } & Pick<PagePro
         </p>
         {shop.status === "verified" ? <p>{status.text}</p> : <NextStep shop={shop} />}
         {shop.rejectionReason && shop.status !== "verified" && <p>{s.reason(shop.rejectionReason)}</p>}
-        {shop.status === "verified" && (
-          <Link href={`/b/${shop.slug}`} className={btn.navy}>
-            {s.seeShop}
-          </Link>
-        )}
+        <Link href="/ma-boutique/apercu" className={btn.navy}>
+          {s.seeShop}
+        </Link>
       </div>
       <nav aria-label={s.periodLabel} className="flex gap-2">
         {[7, 30].map((n) => (

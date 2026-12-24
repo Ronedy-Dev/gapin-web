@@ -8,7 +8,7 @@ import { useApp, useSession } from "./providers";
 export const followStyle =
   "h-12 min-w-28 rounded-full border-2 border-bleu bg-white px-[22px] font-titre text-[15px] font-semibold transition-colors aria-pressed:bg-bleu aria-pressed:text-white";
 
-export function FollowButton({ sellerId }: { sellerId: string }) {
+export function FollowButton({ sellerId, slug }: { sellerId: string; slug: string }) {
   const session = useSession();
   const { openLogin, toast } = useApp();
   const [on, show] = useOptimistic(!!session?.follows.includes(sellerId));
@@ -18,7 +18,8 @@ export function FollowButton({ sellerId }: { sellerId: string }) {
       type="button"
       aria-pressed={on}
       onClick={() => {
-        if (!session?.has_profile) return openLogin();
+        if (session?.shop?.slug === slug) return toast(t.errors.own_shop);
+        if (!session?.has_profile || session.space !== "client") return openLogin();
         start(async () => {
           show(!on);
           const result = await toggle("follow", sellerId, !on);

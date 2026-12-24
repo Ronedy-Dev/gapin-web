@@ -7,9 +7,21 @@ import { cardBox, chip } from "./ui";
 
 const SIZES = "(max-width: 400px) 50vw, 220px";
 
-export function ProductCard({ p, index, note, wide }: { p: Card; index: number; note?: string; wide?: boolean }) {
+export function ProductCard({
+  p,
+  index,
+  note,
+  wide,
+  href,
+}: {
+  p: Card;
+  index: number;
+  note?: string;
+  wide?: boolean;
+  href?: string | false;
+}) {
   return (
-    <Link href={`/p/${p.id}`} className={`${cardBox} flex flex-col overflow-hidden`}>
+    <Link href={href || `/p/${p.id}`} className={`${cardBox} flex flex-col overflow-hidden`}>
       <Photo
         image={p.image}
         alt=""

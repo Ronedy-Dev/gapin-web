@@ -94,7 +94,7 @@ async function Dashboard({ shop, searchParams }: { shop: MyShop } & Pick<PagePro
   if (products.error) throw new Error("shop_unavailable");
   const s = t.seller;
   const status = s.statuses[shop.status];
-  // Tant que la base n'a pas la migration 20261224000008, on garde les chiffres déjà disponibles
+  // Tant que la base n'a pas la migration 20261224000009, on garde les chiffres déjà disponibles
   const full = detail.error ? null : statsSchema.parse(detail.data);
   const basic = full ?? (await basicStats(shop.id, days));
   const figures = [

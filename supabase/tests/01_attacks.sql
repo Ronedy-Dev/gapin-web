@@ -321,6 +321,24 @@ set local role authenticated; select t.login(:'v');
 select t.eq('le vendeur lit ses totaux', $q$select concat_ws(' ', s->>'shop_views', s->>'product_views', s->>'favorites') from public.my_shop_stats(7) s$q$, '121 1 1');
 reset role;
 
+-- 7 ter. Adresse et position de la boutique -------------------------------------------
+set local role authenticated; select t.login(:'c');
+select t.deny('écrire un emplacement sans le serveur', '42501', format($q$select public.set_shop_location(%L, '\x01', '\x02')$q$, :'v'));
+select t.eq('client : aucun emplacement', 'select count(*) from public.my_shop_location()', '0');
+select t.deny('client : emplacement d''une boutique', 'not_allowed', format('select * from public.open_shop_location(%L)', :'sv'));
+set local role service_role;
+select t.deny('compte sans boutique', 'not_allowed', format($q$select public.set_shop_location(%L, '\x01', '\x02')$q$, :'c'));
+select t.ok('le vendeur enregistre le sien', format($q$select public.set_shop_location(%L, '\x0a', '\x0b')$q$, :'v'));
+set local role authenticated; select t.login(:'v');
+select t.eq('le vendeur le relit', $q$select encode(address_enc,'hex') || encode(location_enc,'hex') from public.my_shop_location()$q$, '0a0b');
+select t.deny('le vendeur passe par la porte de l''équipe', 'not_allowed', format('select * from public.open_shop_location(%L)', :'sv'));
+set local role anon;
+select t.deny('visiteur : emplacement', '42501', 'select * from public.my_shop_location()');
+set local role authenticated; select t.staff(:'mod');
+select t.eq('l''équipe de vérification le consulte', format($q$select encode(address_enc,'hex') from public.open_shop_location(%L)$q$, :'sv'), '0a');
+reset role;
+select t.eq('consultation au journal', $q$select count(*) from private.audit_logs where action = 'location.view'$q$, '1');
+
 -- 8. Limite anti-aspiration des numéros
 reset role;
 do $$ declare s uuid; begin

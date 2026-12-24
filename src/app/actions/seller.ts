@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
 import { ApiError, fromDb } from "@/server/http";
 import { reencodeImage } from "@/server/images";
+import { saveShopLocation } from "@/server/location";
 import { loginPhone } from "@/server/phone";
 import { changeShop, createShop, myShopId } from "@/server/shop";
 import { adminClient } from "@/server/supabase-admin";
@@ -103,6 +104,23 @@ export async function savePresentation(form: FormData): Promise<SellerResult> {
     const { data, error } = await supabase.from("sellers").update(input).eq("id", id).select("id");
     dbError(error);
     if (!data?.length) throw new ApiError(403, "not_allowed");
+    refresh();
+    return { ok: true, message: t.seller.saved };
+  });
+}
+
+/** Adresse et position, chiffrées : sans revérification, le changement est inscrit au journal. */
+export async function saveLocation(form: FormData): Promise<SellerResult> {
+  return run(async () => {
+    const { supabase, userId } = await seller();
+    const id = await myShopId(supabase);
+    const input = z
+      .object({
+        address: z.string().max(300),
+        position: z.union([z.literal(""), z.string().regex(/^-?([0-8]?\d|90)\.\d{5},-?(1[0-7]\d|180|\d?\d)\.\d{5}$/)]),
+      })
+      .parse({ address: text(form, "address"), position: text(form, "position") });
+    await saveShopLocation(userId, id, input);
     refresh();
     return { ok: true, message: t.seller.saved };
   });

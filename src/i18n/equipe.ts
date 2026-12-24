@@ -184,6 +184,12 @@ export const equipe = {
     reason: "Dernier motif communiqué",
     identity: "Pièce d’identité",
     noIdentity: "Aucune pièce envoyée.",
+    location: "Adresse et position",
+    address: "Adresse exacte",
+    position: "Position GPS",
+    none: "Non renseigné",
+    map: "Voir sur la carte",
+    showLocation: "Afficher l’adresse et la position",
     testShop: "Boutique d’essai : le numéro de ce compte n’est pas vérifié, et la pièce peut être fictive.",
     types: {
       cni: "Carte nationale d’identité",

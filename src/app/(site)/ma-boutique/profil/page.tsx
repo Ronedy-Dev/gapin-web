@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
-import { saveIdentity, savePresentation } from "@/app/actions/seller";
+import { saveIdentity, saveLocation, savePresentation } from "@/app/actions/seller";
+import { LocationFields } from "@/components/location-fields";
 import { ActionForm } from "@/components/seller-forms";
 import { CategorySelect, field, hint, SellerPage } from "@/components/seller-pages";
 import { h2, input } from "@/components/ui";
 import { t } from "@/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { categories, hours } from "@/server/catalog";
+import { myLocation } from "@/server/location";
 import type { MyShop } from "@/server/my-shop";
 
 export const metadata: Metadata = { title: "Profil de la boutique – Gapin", robots: { index: false } };
 
 async function Profile({ shop }: { shop: MyShop }) {
   const s = t.seller;
-  const [markets, list] = await Promise.all([
-    (await createClient()).rpc("market_list", { p_country: shop.country_code }),
+  const supabase = await createClient();
+  const [markets, list, location] = await Promise.all([
+    supabase.rpc("market_list", { p_country: shop.country_code }),
     categories(),
+    myLocation(supabase, shop.id),
   ]);
   if (markets.error) throw new Error("markets_unavailable");
   return (
@@ -45,6 +49,15 @@ async function Profile({ shop }: { shop: MyShop }) {
           </label>
         </ActionForm>
       </section>
+      {location && (
+        <section className="border-t border-brume pt-6">
+          <h2 className={h2}>{s.location.title}</h2>
+          <p className="mb-4 text-sm leading-normal text-ardoise">{s.location.intro}</p>
+          <ActionForm action={saveLocation} submit={s.save}>
+            <LocationFields {...location} />
+          </ActionForm>
+        </section>
+      )}
       <section className="border-t border-brume pt-6">
         <h2 className={h2}>{s.identityTitle}</h2>
         <p className="mb-4 text-sm leading-normal text-ardoise">{s.identityWarning}</p>

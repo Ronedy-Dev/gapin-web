@@ -41,8 +41,13 @@ jobs:
       - run: npm ci
       - name: Clés jetables
         run: npm run keys
-      # Le téléchargement des images Supabase est parfois refusé un instant (« Rate exceeded »)
+      # Les ports de la base sont dans la plage que Linux prête aux connexions sortantes
+      - name: Réserver les ports de la base
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54324
+      # Le registre par défaut (public.ecr.aws) refuse parfois les téléchargements (« Rate exceeded »)
       - name: Démarrer la base locale
+        env:
+          SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
         run: |
           for essai in 1 2 3; do
             npm run db:start > /dev/null && exit 0

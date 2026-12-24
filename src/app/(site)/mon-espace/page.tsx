@@ -4,13 +4,16 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { chooseCountry } from "@/app/actions/client";
 import { CardsSkeleton, ProductCard, SellerCard } from "@/components/cards";
+import { AddPhone } from "@/components/add-phone";
 import { AccountExit, RateButton } from "@/components/space";
 import { btn, Crumbs, h1, input, label, Notice, productGrid, shopGrid, textLink } from "@/components/ui";
 import { LANGUAGES, t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
 import { shortDate } from "@/lib/format";
+import { platformStatus } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 import { cardsOf, shopCardsOf } from "@/server/catalog";
+import { phoneStep } from "@/server/phone-pending";
 import { getSession, type Session } from "@/server/session";
 
 export const metadata: Metadata = { title: "Mon espace – Gapin" };
@@ -100,7 +103,7 @@ async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchPar
         ) : (
           <Notice>{t.space.noReviews}</Notice>
         ))}
-      {tab === "reglages" && <Settings />}
+      {tab === "reglages" && <Settings login={session.login} />}
     </>
   );
 }
@@ -166,7 +169,24 @@ async function Follows({ ids }: { ids: string[] }) {
   );
 }
 
-async function Settings() {
+async function Phone({ login }: { login: string | null }) {
+  const channels = (await platformStatus()).code_channels.filter((c) => c !== "email");
+  const number = login?.startsWith("+") ? login : null;
+  return (
+    <section className="flex flex-col gap-3 border-t border-brume pt-4">
+      <h2 className="font-titre text-lg font-semibold">{t.phone.title}</h2>
+      {number ? (
+        <p>{t.phone.current(number)}</p>
+      ) : channels.length ? (
+        <AddPhone channels={channels} initial={await phoneStep()} />
+      ) : (
+        <p className="text-sm text-ardoise">{t.phone.soon}</p>
+      )}
+    </section>
+  );
+}
+
+async function Settings({ login }: { login: string | null }) {
   const { country, all } = await currentCountry();
   const row = `${label} flex flex-col gap-1.5`;
   return (
@@ -194,6 +214,7 @@ async function Settings() {
         </label>
         <button className={btn.navy}>{t.space.save}</button>
       </form>
+      <Phone login={login} />
       <div className="flex flex-col items-start gap-2.5 border-t border-brume pt-4">
         <a href="/api/moi/export" download className={btn.outline}>
           {t.space.export}

@@ -241,6 +241,39 @@ check("e-mail en français", message.Subject === "Votre code Gapin");
 page = await byMail.submit("/connexion", 'name="code"', { intent: "verify", code: mailCode });
 check("connexion par e-mail", page.html.includes('name="firstName"'), `${page.status} ${page.alert}`);
 
+// --- Un compte ouvert par e-mail ajoute son numéro --------------------------------------------
+page = await byMail.submit("/connexion", 'name="firstName"', { intent: "profile", firstName: "Mail", terms: "on" });
+check("profil du compte e-mail créé", !page.alert, page.alert);
+const settings = "/mon-espace?rubrique=reglages";
+page = await byMail.get(settings);
+check("Mon espace propose d'ajouter un numéro", page.html.includes('name="contact"'), page.text.slice(0, 200));
+const give = (contact) => byMail.submit(settings, 'name="contact"', { intent: "send", channel: "sms", contact });
+page = await give("123");
+check("numéro incorrect refusé à l'ajout", page.alert.includes("numéro complet"), page.alert);
+await byMail.get(settings);
+page = await give(P(9));
+check("numéro d'un autre compte refusé", page.alert.includes("déjà lié"), page.alert);
+await byMail.get(settings);
+page = await give(P(5));
+check("ajout : code demandé", page.html.includes('name="code"'), `${page.status} ${page.alert}`);
+await pause(300);
+const confirm = (code) => byMail.submit(settings, 'name="code"', { intent: "verify", code });
+page = await confirm("000000");
+check("ajout : code faux refusé", page.alert.includes("faux"), page.alert);
+await byMail.get(settings);
+page = await confirm(sentCodes(P(5)).at(-1)?.code ?? "");
+check("numéro ajouté au compte", !page.alert, `${page.status} ${page.alert}`);
+page = await byMail.get(settings);
+check(
+  "Mon espace montre le numéro, sans formulaire",
+  page.text.includes(P(5)) && !page.html.includes('name="contact"'),
+  page.text.slice(0, 300),
+);
+check(
+  "la base a le numéro vérifié",
+  sql(`select phone_confirmed_at is not null from auth.users where email = '${mail}'`) === "t",
+);
+
 // --- Attaques de l'audit : toutes doivent échouer maintenant ------------------------------------
 const forged = browser();
 forged.jar.set("gapin_otp", encodeURIComponent("+33612345678"));

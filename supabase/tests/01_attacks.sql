@@ -203,6 +203,8 @@ select t.deny('gonfler sa note (produit)', '42501', 'update public.products set 
 select t.deny('gonfler ses abonnés', '42501', 'update public.sellers set followers_count = 999');
 select t.deny('image dans le dossier d''un autre', 'row-level security|check', format($q$insert into public.product_images (product_id,storage_key,position) values ('00000000-0000-4000-8000-0000000000f1','%s/x/a.webp',0)$q$, :'sw'));
 select t.ok('image dans son dossier', format($q$insert into public.product_images (product_id,storage_key,position) values ('00000000-0000-4000-8000-0000000000f1','%s/00000000-0000-4000-8000-0000000000f1/a.webp',0)$q$, :'sv'));
+select t.deny('chemin d''image qui remonte d''un dossier', 'product_images_key_format', format($q$insert into public.product_images (product_id,storage_key,position) values ('00000000-0000-4000-8000-0000000000f1','%s/00000000-0000-4000-8000-0000000000f1/../x.webp',1)$q$, :'sv'));
+select t.deny('dépôt direct d''une photo sans passer par le serveur', '42501|row-level security', $q$insert into storage.objects (bucket_id, name) values ('products', 'a/b.webp')$q$);
 select t.ok('29 produits de plus', format($q$do $d$ begin for i in 1..29 loop insert into public.products (seller_id,category_id,title) values (%L,%L,'Produit '||i); end loop; end $d$$q$, :'sv', :'cat'));
 select t.deny('31e produit au Gabon', 'quota_products', format($q$insert into public.products (seller_id,category_id,title) values (%L,%L,'trop')$q$, :'sv', :'cat'));
 select t.login(:'w');

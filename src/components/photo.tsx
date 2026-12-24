@@ -25,7 +25,8 @@ export function Photo({
     <span
       className={`relative flex w-full items-center justify-center overflow-hidden text-gris ${index % 2 ? "bg-brume" : "bg-photo"} ${className}`}
     >
-      {image && BASE ? (
+      {/* Les clés « demo-N » des données fictives n'ont pas de fichier */}
+      {image && BASE && !/\/demo-\d\.webp$/.test(image) ? (
         <Image src={`${BASE}/${image}`} alt={alt} fill sizes={sizes} preload={eager} className="object-cover" />
       ) : (
         icon > 0 && <Tag size={icon} />

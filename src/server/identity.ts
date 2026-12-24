@@ -23,3 +23,12 @@ export async function openIdentity(supabase: SupabaseClient<Database>, sellerId:
   if (!row) throw new ApiError(404, "not_found");
   return row;
 }
+
+/**
+ * Envoi des pièces : fermé en ligne tant que les textes légaux et le test d'intrusion ne sont pas faits.
+ * Toujours ouvert sur la base locale ; en ligne, seulement avec la variable IDENTITY_UPLOAD=on.
+ */
+export function identityOpen(): boolean {
+  if (process.env.IDENTITY_UPLOAD === "on") return true;
+  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+}

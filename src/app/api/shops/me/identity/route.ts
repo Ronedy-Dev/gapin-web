@@ -5,6 +5,7 @@ import { encrypt, normalizeId } from "@/server/crypto";
 import { serverEnv } from "@/server/env";
 import { fileContext, hashOf, idNumberContext, sealText, toBytea } from "@/server/fields";
 import { ApiError, fromDb, handle, json } from "@/server/http";
+import { identityOpen } from "@/server/identity";
 import { reencodeImage } from "@/server/images";
 import { myShopId } from "@/server/shop";
 import { adminClient } from "@/server/supabase-admin";
@@ -22,6 +23,7 @@ const fields = z.object({
 
 export const POST = handle(async (request: Request) => {
   const { supabase, userId } = await requireUser(request);
+  if (!identityOpen()) throw new ApiError(503, "identity_closed");
   const length = Number(request.headers.get("content-length"));
   if (!length || length > MAX_BODY) throw new ApiError(413, "too_large");
   const sellerId = await myShopId(supabase); // avant tout travail coûteux

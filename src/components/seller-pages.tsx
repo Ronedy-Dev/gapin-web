@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { t } from "@/i18n";
+import { myShop, type MyShop } from "@/server/my-shop";
+import { Suspense } from "react";
+import { Crumbs, h1, input, label, Notice } from "./ui";
+
+export const field = `${label} flex flex-col gap-1.5`;
+export const hint = "text-sm font-normal text-ardoise";
+
+type Tab = keyof typeof t.seller.tabs;
+const TABS: Record<Tab, string> = {
+  home: "/ma-boutique",
+  products: "/ma-boutique/produits",
+  profile: "/ma-boutique/profil",
+};
+
+/** Cadre commun des pages « Ma boutique » : fil d'Ariane, rubriques, puis le contenu une fois la boutique lue. */
+export function SellerPage({
+  title,
+  tab,
+  render,
+}: {
+  title: string;
+  tab?: Tab;
+  render: (shop: MyShop) => React.ReactNode;
+}) {
+  return (
+    <>
+      <Crumbs
+        current={title}
+        items={title === t.seller.title ? undefined : [{ href: "/ma-boutique", name: t.seller.title }]}
+      />
+      <h1 className={`${h1} mb-4 break-words`}>{title}</h1>
+      <Suspense fallback={<span className="attente block h-72 rounded-2xl" />}>
+        <Content tab={tab} render={render} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Content({ tab, render }: { tab?: Tab; render: (shop: MyShop) => React.ReactNode }) {
+  const shop = await myShop();
+  if (shop.blocked)
+    return (
+      <Notice>
+        <p>{t.seller.statuses.suspended.text}</p>
+      </Notice>
+    );
+  return (
+    <>
+      <nav
+        aria-label={t.space.tabsLabel}
+        className="-mx-5 mb-5 flex gap-1.5 overflow-x-auto border-b border-brume px-5 pt-1"
+      >
+        {(Object.keys(TABS) as Tab[]).map((x) => (
+          <Link
+            key={x}
+            href={TABS[x]}
+            aria-current={x === tab ? "page" : undefined}
+            className="flex h-[46px] flex-none items-center border-b-3 border-transparent px-3.5 text-[15px] font-medium aria-[current=page]:border-action aria-[current=page]:font-semibold"
+          >
+            {t.seller.tabs[x]}
+          </Link>
+        ))}
+      </nav>
+      {render(shop)}
+    </>
+  );
+}
+
+export function CategorySelect({
+  categories,
+  value,
+}: {
+  categories: { id: string; name: string }[];
+  value?: string | null;
+}) {
+  return (
+    <label className={field}>
+      {t.seller.category}
+      <select name="categoryId" required defaultValue={value ?? ""} className={input}>
+        <option value="" disabled>
+          {t.seller.chooseCategory}
+        </option>
+        {categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

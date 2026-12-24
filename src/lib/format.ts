@@ -30,3 +30,6 @@ export const inCountry = (code: string, name: string) =>
 /** « Marché de Nkembo », « Marché d’Akébé » */
 export const marketTitle = (name: string) =>
   /^marché/i.test(name) ? name : `Marché ${/^[AEÉÈIOUY]/i.test(name) ? "d’" : "de "}${name}`;
+
+/** Premier jour (AAAA-MM-JJ, temps universel comme la base) d'une période qui finit aujourd'hui. */
+export const firstDay = (days: number) => new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);

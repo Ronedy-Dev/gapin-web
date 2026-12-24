@@ -772,8 +772,9 @@ check("adresse de boutique lisible", slug.startsWith(`baskets-essai-${run}-`), s
 sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
      where id = '${seller.user.id}'`);
 const sellerWeb = browser();
-await sellerWeb.get("/connexion?espace=vendeur");
-await sellerWeb.submit("/connexion?espace=vendeur", 'name="contact"', {
+// Connexion ordinaire, sans rien choisir : le compte a une boutique, il arrive côté vendeur
+await sellerWeb.get("/connexion");
+await sellerWeb.submit("/connexion", 'name="contact"', {
   intent: "send",
   channel: "whatsapp",
   contact: P(0),
@@ -940,6 +941,10 @@ sql(`update public.sellers set status = 'verified' where id = '${S}'`);
 
 // --- Deux espaces étanches : on ne passe de l'un à l'autre qu'avec un nouveau code -----------------
 const goesTo = (r, space) => (r.location ?? r.html).includes(`/connexion?espace=${space}`);
+check(
+  "aucun choix Client / Vendeur à la connexion",
+  !(await browser().get("/connexion")).html.includes('name="space"'),
+);
 page = await sellerWeb.get("/mon-espace");
 check("vendeur : l'espace client demande un code", goesTo(page, "client") && !page.text.includes("Favoris ("));
 page = await sellerWeb.get("/ma-boutique");

@@ -53,7 +53,8 @@ export async function login(prev: LoginState, form: FormData): Promise<LoginStat
   if ("error" in result) return { ...here, error: result.error };
   (await cookies()).delete(PENDING_COOKIE);
   await (await createClient()).rpc("reopen_my_account"); // revenir dans les 30 jours annule la suppression
-  await markSpace(pending.space ?? "client");
+  // Sans espace imposé, le compte décide : avec boutique, vendeur ; sans boutique, la session reste « client »
+  await markSpace(pending.space ?? "seller");
   return finish();
 }
 
@@ -67,7 +68,7 @@ async function finish(): Promise<LoginState> {
 async function send(form: FormData): Promise<LoginState> {
   const channel = z.enum(CHANNELS).safeParse(form.get("channel")).data ?? "email";
   const value = field(form, "contact").slice(0, 254);
-  const space = field(form, "space") === "seller" ? "seller" : "client";
+  const space = z.enum(["client", "seller"]).optional().catch(undefined).parse(field(form, "space"));
   const back = { step: "contact", channel, value, space } as const;
   if (!(await isHuman(field(form, "cf-turnstile-response"), await clientIp())))
     return { ...back, error: t.login.robot };

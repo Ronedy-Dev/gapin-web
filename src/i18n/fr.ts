@@ -118,8 +118,6 @@ export const fr = {
   login: {
     title: "Se connecter",
     contactTitle: "Contacter le vendeur",
-    as: "Je me connecte comme",
-    spaces: { client: "Client", seller: "Vendeur" },
     switchIntro: {
       client: "Pour passer à l’espace client, confirmez que c’est bien vous avec un code.",
       seller: "Pour ouvrir votre espace vendeur, confirmez que c’est bien vous avec un code.",
@@ -129,7 +127,7 @@ export const fr = {
     readyTitle: "C’est prêt",
     doneTitle: "Connecté",
     intro:
-      "Connectez-vous ou créez votre compte avec un code. Aucun mot de passe. Vendeur ? Utilisez le numéro WhatsApp de votre boutique.",
+      "Connectez-vous ou créez votre compte avec un code. Aucun mot de passe. Vendeur ? Utilisez le numéro ou l’e-mail du compte de votre boutique.",
     contactIntro: "Pour écrire au vendeur, créez votre compte en 30 secondes. Aucune pièce d’identité n’est demandée.",
     unavailable: "La connexion est momentanément indisponible.",
     channels: { sms: "Téléphone", whatsapp: "WhatsApp", email: "E-mail" },

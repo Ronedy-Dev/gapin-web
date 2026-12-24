@@ -16,6 +16,7 @@ const card = z.object({
   updated_at: z.string(),
   rejection_reason: z.string().nullable(),
   reports_open: z.number(),
+  phone_verified: z.boolean().optional(), // absent tant que la migration 20261224000010 n’est pas posée
   identity: z
     .object({
       type: z.string(),

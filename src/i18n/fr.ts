@@ -264,13 +264,14 @@ export const fr = {
     text: "Ouvrez votre boutique, ajoutez vos produits, et les clients vous écrivent sur WhatsApp.",
     soon: "L’inscription vendeur ouvrira bientôt : la connexion par téléphone n’est pas encore disponible.",
     steps: [
-      "Connectez-vous, avec un numéro de téléphone vérifié.",
+      "Connectez-vous et vérifiez votre numéro de téléphone.",
       "Décrivez votre boutique et l’emplacement de votre étal.",
       "Envoyez votre pièce d’identité : Gapin vérifie chaque vendeur.",
       "Ajoutez vos produits, avec leurs photos.",
     ],
     login: "Se connecter avec mon numéro",
     finishProfile: "Terminer mon inscription",
+    testing: "Compte d’essai : votre numéro n’est pas vérifié. Il devra l’être avant l’ouverture au public.",
     closed: (country: string) => `Les inscriptions de vendeurs ne sont pas encore ouvertes ${country}.`,
   },
   phone: {
@@ -337,6 +338,8 @@ export const fr = {
     saved: "Enregistré.",
     nothing: "Rien à changer.",
     verification: {
+      testing:
+        "Compte d’essai : envoyez des images fictives, jamais une vraie pièce. Inventez aussi le numéro de pièce.",
       title: "Vérification",
       intro:
         "Gapin vérifie chaque vendeur. Vos photos sont chiffrées, jamais publiées, et seules les personnes chargées de la vérification les voient.",

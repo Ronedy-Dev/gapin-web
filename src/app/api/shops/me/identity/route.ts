@@ -23,7 +23,8 @@ const fields = z.object({
 
 export const POST = handle(async (request: Request) => {
   const { supabase, userId } = await requireUser(request);
-  if (!identityOpen()) throw new ApiError(503, "identity_closed");
+  if (!identityOpen() && (await supabase.rpc("my_test_account")).data !== true)
+    throw new ApiError(503, "identity_closed");
   const length = Number(request.headers.get("content-length"));
   if (!length || length > MAX_BODY) throw new ApiError(413, "too_large");
   const sellerId = await myShopId(supabase); // avant tout travail coûteux

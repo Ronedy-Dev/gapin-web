@@ -457,6 +457,34 @@ select t.ok('effacement d''un vendeur', format('delete from auth.users where id 
 select t.eq('sa boutique ferme avec le compte', format('select (deleted_at is not null)::text from public.sellers where id = %L', :'sw'), 'true');
 select t.eq('ses pièces ont une date de suppression', format('select count(*) from private.seller_identities where seller_id = %L and purge_after is null', :'sw'), '0');
 
+-- 11 bis. Comptes d'essai : vendre avec un e-mail tant que les codes sont fermés ------------------
+reset role;
+\set essai '00000000-0000-4000-8000-0000000000e1'
+insert into auth.users (id, email, email_confirmed_at, last_sign_in_at) values (:'essai', 'essai@gapin.test', now(), now());
+insert into public.profiles (id, first_name, country_code, terms_version) values (:'essai', 'Essai', 'GA', 'brouillon');
+select t.eq('liste vide par défaut', $q$select value::text from private.platform_settings where key = 'test_accounts'$q$, '[]');
+update private.platform_settings set value = '["email"]' where key = 'code_channels';
+set local role service_role;
+\set shop_e 'select public.create_my_shop(''00000000-0000-4000-8000-0000000000e1'', ''00000000-0000-4000-8000-0000000000e2'', ''Essai'', ''GA'', null, null, decode(repeat(''b1'',40),''hex''), decode(repeat(''e7'',32),''hex''), null)'
+select t.deny('e-mail hors liste : pas de boutique', 'phone_required', :'shop_e');
+set local role authenticated; select t.login(:'essai');
+select t.eq('hors liste', 'select public.my_test_account()::text', 'false');
+select t.deny('s''inscrire soi-même sur la liste', '42501', $q$update private.platform_settings set value = '["essai@gapin.test"]' where key = 'test_accounts'$q$);
+reset role;
+update private.platform_settings set value = '["essai@gapin.test"]' where key = 'test_accounts';
+set local role authenticated; select t.login(:'essai');
+select t.eq('compte d''essai reconnu', 'select public.my_test_account()::text', 'true');
+set local role service_role;
+select t.ok('compte d''essai : boutique ouverte', :'shop_e');
+select t.ok('il peut demander la vérification', $q$update public.sellers set status = 'pending' where id = '00000000-0000-4000-8000-0000000000e2'$q$);
+reset role;
+update private.platform_settings set value = '["whatsapp","sms","email"]' where key = 'code_channels';
+select t.eq('codes ouverts : la boutique d''essai repasse en brouillon', $q$select status from public.sellers where id = '00000000-0000-4000-8000-0000000000e2'$q$, 'draft');
+set local role service_role;
+select t.deny('et ne revient pas sans téléphone', 'phone_required', $q$update public.sellers set status = 'verified' where id = '00000000-0000-4000-8000-0000000000e2'$q$);
+reset role;
+update private.platform_settings set value = '[]' where key = 'test_accounts';
+
 -- 12. Contrôles généraux --------------------------------------------------------------------
 set local role authenticated; select t.login(:'e');
 select t.deny('liste de purge', '42501', 'select * from public.identities_to_purge()');

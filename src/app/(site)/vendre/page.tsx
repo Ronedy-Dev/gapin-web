@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { categories } from "@/server/catalog";
 import { phoneStep } from "@/server/phone-pending";
 import { getSession } from "@/server/session";
+import { isTestAccount } from "@/server/test-account";
 
 export const metadata: Metadata = { title: "Vendre sur Gapin" };
 
@@ -25,7 +26,9 @@ async function Start() {
   if (session?.shop) redirect("/ma-boutique");
   const phoneChannels = status.code_channels.filter((c) => c !== "email");
   const phone = session?.login?.startsWith("+") ? session.login : null;
-  if (!phone && !phoneChannels.length) return <Notice>{t.sellPage.soon}</Notice>;
+  // Compte d'essai : il ouvre sa boutique sans numéro vérifié, tant que les codes ne sont pas ouverts
+  const testing = !!session?.has_profile && !phone && (await isTestAccount());
+  if (!phone && !phoneChannels.length && !testing) return <Notice>{t.sellPage.soon}</Notice>;
   if (!session) return <SellLogin />;
   if (!session.has_profile)
     return (
@@ -34,7 +37,7 @@ async function Start() {
       </Link>
     );
   // Compte ouvert par e-mail : le numéro s'ajoute ici, puis la page montre le formulaire de la boutique
-  if (!phone) return <AddPhone channels={phoneChannels} initial={await phoneStep()} />;
+  if (!phone && !testing) return <AddPhone channels={phoneChannels} initial={await phoneStep()} />;
   if (country.status !== "open") return <Notice>{t.sellPage.closed(inCountry(country.code, country.name))}</Notice>;
 
   const [markets, list] = await Promise.all([
@@ -45,6 +48,7 @@ async function Start() {
   const s = t.seller;
   return (
     <ActionForm action={openShop} submit={s.open}>
+      {testing && <Notice>{t.sellPage.testing}</Notice>}
       <label className={field}>
         {s.name}
         <input name="name" required minLength={2} maxLength={80} autoComplete="organization" className={input} />
@@ -68,7 +72,7 @@ async function Start() {
       </label>
       <label className={field}>
         {s.whatsapp}
-        <input name="whatsapp" type="tel" required maxLength={25} defaultValue={phone} className={input} />
+        <input name="whatsapp" type="tel" required maxLength={25} defaultValue={phone ?? ""} className={input} />
         <span className={hint}>{s.whatsappHint}</span>
       </label>
     </ActionForm>

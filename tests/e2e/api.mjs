@@ -469,6 +469,58 @@ check(
   `${page.status} ${page.alert}`,
 );
 
+// --- Modération : sanctions et signalements --------------------------------------------------------
+const status = () => sql(`select status from public.sellers where id='${id}'`);
+const punish = async (fields) => {
+  await desk.get(sheet);
+  return desk.submit(sheet, 'name="seller"', fields);
+};
+page = await punish({ decision: "suspended", reason: "" });
+check("suspendre sans motif refusé", page.alert.includes("motif") && status() === "verified", page.alert);
+page = await punish({ decision: "banned", reason: "Arnaque" });
+check("bannir sans confirmation refusé", page.alert.includes("confirmation") && status() === "verified", page.alert);
+page = await punish({ decision: "suspended", reason: "Contrôle en cours" });
+check("boutique suspendue depuis le back-office", status() === "suspended", page.alert);
+page = await punish({ decision: "restored", reason: "Contrôle terminé" });
+check("boutique rétablie", status() === "verified", page.alert);
+page = await desk.get(`/equipe?q=Chez`);
+check("recherche d'une boutique par son nom", page.html.includes(id));
+
+const category = sql("select id from public.categories order by position limit 1");
+const flagged = sql(
+  `insert into public.products (seller_id, category_id, title) values ('${id}', '${category}', 'Sac signalé ${run}') returning id`,
+);
+const report = (type, target, offset = 0) =>
+  sql(`insert into public.reports (reporter_id, target_type, target_id, reason_id, comment, country_code, created_at)
+    select p.id, '${type}', '${target}', (select id from public.report_reasons order by severity desc limit 1), 'Essai ${run}', 'GA',
+      now() + interval '${offset} minutes' from public.profiles p order by p.id limit 1`);
+report("product", flagged);
+page = await desk.get("/equipe/signalements");
+check("le signalement est dans la file", page.text.includes(`Sac signalé ${run}`), page.text.slice(0, 200));
+const settle = (target, fields) => desk.submit("/equipe/signalements", `value="${target}"`, fields);
+page = await settle(flagged, { decision: "remove", reason: "Contrefaçon" });
+check(
+  "produit retiré et signalement classé",
+  sql(`select status from public.products where id='${flagged}'`) === "removed" &&
+    sql(`select status from public.reports where target_id='${flagged}'`) === "closed",
+  page.alert,
+);
+report("seller", id, 10); // arrivé après l'affichage de la page : il doit rester
+page = await desk.get("/equipe/signalements");
+sql(`update public.reports set created_at = now() + interval '20 minutes' where target_id='${id}'`);
+page = await settle(id, { decision: "dismiss", reason: "Rien à signaler" });
+check(
+  "un signalement arrivé entre-temps n'est pas classé sans avoir été vu",
+  sql(`select status from public.reports where target_id='${id}'`) === "open",
+  page.alert,
+);
+await desk.get("/equipe/signalements");
+await settle(id, { decision: "dismiss", reason: "Rien à signaler" });
+check("classé sans suite", sql(`select status from public.reports where target_id='${id}'`) === "closed");
+sql(
+  `delete from public.reports where target_id in ('${id}', '${flagged}'); delete from public.products where id='${flagged}'`,
+);
+
 // --- Équipe : invitation, second appareil, accès de secours ----------------------------------------
 const linkOf = (p) => p.html.match(/#((?:invite|recovery)\.[A-Za-z0-9_-]+)/)?.[1];
 const secretOf = (p) => p.html.match(/<code[^>]*>([A-Z2-7]{16,})<\/code>/)?.[1];

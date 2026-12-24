@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DecisionForm } from "@/components/equipe/decision-form";
+import { SanctionForm } from "@/components/equipe/moderation-forms";
 import { btn, chip, h1, h2, Notice, textLink } from "@/components/ui";
 import { day, equipe } from "@/i18n/equipe";
 import { identityDetails, sellerCard } from "@/server/review";
@@ -95,6 +96,18 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
         <section>
           <h2 className={h2}>{equipe.decision.title}</h2>
           <DecisionForm seller={id} seen={shop.updated_at} canApprove={identity !== null} />
+        </section>
+      )}
+
+      {(can("suspend") || can("reports") || (can("validate") && shop.status === "verified")) && (
+        <section>
+          <h2 className={h2}>{equipe.moderation.section}</h2>
+          {shop.reports_open > 0 && can("reports") && (
+            <Link href="/equipe/signalements" prefetch={false} className={`mb-3 block text-sm ${textLink}`}>
+              {equipe.moderation.openReports(shop.reports_open)}
+            </Link>
+          )}
+          <SanctionForm seller={id} status={shop.status} can={staff.permissions} />
         </section>
       )}
 

@@ -15,6 +15,7 @@ const card = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   rejection_reason: z.string().nullable(),
+  reports_open: z.number(),
   identity: z
     .object({
       type: z.string(),

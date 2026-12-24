@@ -946,7 +946,7 @@ check(
   !(await browser().get("/connexion")).html.includes('name="space"'),
 );
 page = await sellerWeb.get("/mon-espace");
-check("vendeur : l'espace client demande un code", goesTo(page, "client") && !page.text.includes("Favoris ("));
+check("vendeur : l'espace client reste fermé", goesTo(page, "client") && !page.text.includes("Favoris ("));
 page = await sellerWeb.get("/ma-boutique");
 check(
   "vendeur : ni « Vendre sur Gapin » ni « Mon espace »",
@@ -959,42 +959,29 @@ done = await sellerWeb.act("toggle", ["favorite", product, true]);
 check("vendeur : favori refusé", !!done.value?.error);
 page = await sellerWeb.get("/ma-boutique/compte");
 check("vendeur : ses données et la déconnexion", page.text.includes("Télécharger mes données"));
-const sealed = sellerWeb.jar.get("gapin_espace");
-sellerWeb.jar.delete("gapin_espace");
-page = await sellerWeb.get("/ma-boutique");
-check("sans l'espace scellé : boutique fermée", goesTo(page, "vendeur"));
+// Bascule sans code, pour le même compte déjà connecté
+const codesBefore = sentCodes(P(0)).length;
+page = await sellerWeb.get("/connexion?espace=client");
+check("bascule proposée sans code", page.text.includes("Espace client") && !page.html.includes('name="contact"'));
+await sellerWeb.act("switchSpace", ["client"], { origin: "https://evil.test" });
+check("bascule depuis un autre site refusée", goesTo(await sellerWeb.get("/mon-espace"), "client"));
+await sellerWeb.act("switchSpace", ["client"]);
 page = await sellerWeb.get("/mon-espace");
-check("sans l'espace scellé : espace client fermé aussi", goesTo(page, "client"));
+check("espace client ouvert", page.text.includes("Favoris"), page.text.slice(0, 200));
+check("boutique refermée côté client", goesTo(await sellerWeb.get("/ma-boutique"), "vendeur"));
 done = await sellerWeb.act("setProductStatus", [product, "hidden"]);
-check("sans l'espace scellé : gestion refusée", !!done.value?.error, done.reply.slice(0, 300));
-site.jar.set("gapin_espace", sealed);
-page = await site.get("/mon-espace");
-check("espace d'une autre session sans effet sur un client", page.text.includes("Ana"));
-sellerWeb.jar.set("gapin_espace", sealed);
+check("gestion refusée côté client", !!done.value?.error, done.reply.slice(0, 300));
+await sellerWeb.act("switchSpace", ["seller"]);
 page = await sellerWeb.get("/ma-boutique");
-check("espace de sa session reconnu", page.text.includes(shopName));
-// Passage côté client : nouveau code sur le même compte
-sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
-     where id = '${seller.user.id}'`);
-sql("delete from private.rate_limits");
-await sellerWeb.get("/connexion?espace=client");
-await sellerWeb.submit("/connexion?espace=client", 'name="contact"', {
-  intent: "send",
-  channel: "whatsapp",
-  contact: P(0),
-});
-await pause(300);
-await sellerWeb.submit("/connexion?espace=client", 'name="code"', {
-  intent: "verify",
-  code: sentCodes(P(0)).at(-1)?.code,
-});
-page = await sellerWeb.get("/mon-espace");
-check("après un nouveau code : espace client ouvert", page.text.includes("Vendeur") && page.text.includes("Favoris"));
-page = await sellerWeb.get("/ma-boutique");
-check("et la boutique est refermée", goesTo(page, "vendeur"));
-sellerWeb.jar.set("gapin_espace", sealed);
-page = await sellerWeb.get("/ma-boutique");
-check("ancien espace vendeur rejoué : refusé", goesTo(page, "vendeur"));
+check(
+  "retour à la boutique, toujours sans code",
+  page.text.includes(shopName) && sentCodes(P(0)).length === codesBefore,
+);
+await site.act("switchSpace", ["seller"]);
+check("client sans boutique : pas d'espace vendeur", !(await site.get("/ma-boutique")).html.includes(shopName));
+const passerby = browser();
+await passerby.act("switchSpace", ["seller"]);
+check("visiteur : aucune bascule", goesTo(await passerby.get("/ma-boutique"), "vendeur"));
 const complaint = new FormData();
 complaint.set("reason", sql("select min(id) from public.report_reasons"));
 done = await site.act("report", ["seller", S, complaint]);

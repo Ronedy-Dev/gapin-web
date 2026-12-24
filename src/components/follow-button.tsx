@@ -19,7 +19,8 @@ export function FollowButton({ sellerId, slug }: { sellerId: string; slug: strin
       aria-pressed={on}
       onClick={() => {
         if (session?.shop?.slug === slug) return toast(t.errors.own_shop);
-        if (!session?.has_profile || session.space !== "client") return openLogin();
+        if (!session?.has_profile) return openLogin();
+        if (session.space !== "client") return toast(t.errors.wrong_space);
         start(async () => {
           show(!on);
           const result = await toggle("follow", sellerId, !on);

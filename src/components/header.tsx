@@ -4,12 +4,12 @@ import { Suspense } from "react";
 import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
 import { currencyName } from "@/lib/format";
-import { signInTo } from "@/lib/space";
 import { getSession } from "@/server/session";
 import { AccountButton } from "./account-button";
 import { CountryMenu } from "./country-menu";
 import { Globe, Loupe } from "./icons";
 import { LogoutButton } from "./space";
+import { SwitchSpace } from "./switch-space";
 import { chip, Logo } from "./ui";
 
 const pillButton =
@@ -41,7 +41,8 @@ const bar =
 
 /** Connecté comme vendeur : rien que la gestion de la boutique, et les deux sorties. */
 async function BySpace() {
-  if ((await getSession())?.space !== "seller") return <ClientHeader />;
+  const session = await getSession();
+  if (session?.space !== "seller") return <ClientHeader owner={!!session?.shop} />;
   const link = "flex h-11 items-center px-1.5 text-sm font-medium whitespace-nowrap lg:px-3";
   return (
     <header className={bar}>
@@ -56,9 +57,7 @@ async function BySpace() {
           <Link href="/ma-boutique" className={link}>
             {t.header.myShop}
           </Link>
-          <Link href={signInTo("client")} className={link}>
-            {t.header.toClient}
-          </Link>
+          <SwitchSpace to="client" className={link} />
           <LogoutButton className={link} />
         </nav>
       </div>
@@ -66,7 +65,7 @@ async function BySpace() {
   );
 }
 
-function ClientHeader({ shell }: { shell?: boolean }) {
+function ClientHeader({ shell, owner }: { shell?: boolean; owner?: boolean }) {
   return (
     <header className={bar}>
       <div className="relative mx-auto flex h-full max-w-[1200px] flex-wrap content-center items-center gap-x-2 gap-y-1 lg:flex-nowrap lg:gap-x-4">
@@ -116,13 +115,20 @@ function ClientHeader({ shell }: { shell?: boolean }) {
         <div className="order-2 ml-auto flex flex-none items-center gap-1 lg:order-4 lg:ml-0 lg:gap-2.5">
           {!shell && (
             <>
-              <Link
-                href="/vendre"
-                className="flex h-11 items-center rounded-full border-2 border-bleu px-3 font-titre text-sm font-semibold lg:px-4"
-              >
-                <span className="lg:hidden">{t.header.sellShort}</span>
-                <span className="max-lg:hidden">{t.header.sell}</span>
-              </Link>
+              {owner ? (
+                <SwitchSpace
+                  to="seller"
+                  className="flex h-11 items-center rounded-full border-2 border-bleu px-3 font-titre text-sm font-semibold lg:px-4"
+                />
+              ) : (
+                <Link
+                  href="/vendre"
+                  className="flex h-11 items-center rounded-full border-2 border-bleu px-3 font-titre text-sm font-semibold lg:px-4"
+                >
+                  <span className="lg:hidden">{t.header.sellShort}</span>
+                  <span className="max-lg:hidden">{t.header.sell}</span>
+                </Link>
+              )}
               <Suspense
                 fallback={
                   <span className="flex h-11 items-center px-1.5 text-sm font-medium lg:px-3">

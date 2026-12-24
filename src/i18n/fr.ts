@@ -18,7 +18,7 @@ export const fr = {
     space: "Mon espace",
     sellerSpace: "Espace vendeur",
     myShop: "Ma boutique",
-    toClient: "Espace client",
+    switchTo: { client: "Espace client", seller: "Ma boutique" },
   },
   footer: {
     tagline: "Les grands marchés africains dans votre poche.",
@@ -118,10 +118,7 @@ export const fr = {
   login: {
     title: "Se connecter",
     contactTitle: "Contacter le vendeur",
-    switchIntro: {
-      client: "Pour passer à l’espace client, confirmez que c’est bien vous avec un code.",
-      seller: "Pour ouvrir votre espace vendeur, confirmez que c’est bien vous avec un code.",
-    },
+    connectedAs: (name: string) => `Connecté en tant que ${name}.`,
     codeTitle: "Entrez le code",
     profileTitle: "Votre prénom",
     readyTitle: "C’est prêt",
@@ -225,7 +222,7 @@ export const fr = {
     sellText: "Ajoutez une boutique à votre compte, sans refaire vérifier votre numéro.",
     sell: "Devenir vendeur",
     shopTitle: "Vous avez aussi une boutique :",
-    manageShop: "Me connecter à mon espace vendeur",
+    manageShop: "Gérer ma boutique",
     shopHidden: "elle sera visible après sa vérification.",
     tabs: {
       favoris: "Favoris",
@@ -460,6 +457,7 @@ export const fr = {
     },
   },
   errors: {
+    wrong_space: "Vous êtes dans l’espace vendeur. Touchez « Espace client » pour continuer.",
     rate_limited: "Vous avez atteint la limite du jour. Réessayez demain.",
     not_found: "Ce produit ou ce vendeur n’est plus en ligne.",
     own_shop: "C’est votre propre boutique.",

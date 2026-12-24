@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { t } from "@/i18n";
-import { signInTo } from "@/lib/space";
 import { getSession } from "@/server/session";
+import { SwitchSpace } from "./switch-space";
 import { Logo } from "./ui";
 
 const columns = [
@@ -47,7 +47,7 @@ const sellerColumns = [
     links: [
       ["/ma-boutique/notifications", t.seller.tabs.notifications],
       ["/ma-boutique/compte", t.seller.tabs.account],
-      [signInTo("client"), t.header.toClient],
+      ["client", t.header.switchTo.client],
     ],
   },
   columns[2],
@@ -86,9 +86,13 @@ function Foot({ columns }: { columns: { title: string; links: string[][] }[] }) 
               <ul className={column.title === t.footer.info ? "max-md:flex max-md:flex-wrap max-md:gap-x-5" : ""}>
                 {column.links.map(([href, name]) => (
                   <li key={href}>
-                    <Link href={href} className="inline-flex min-h-10 items-center text-sm hover:underline">
-                      {name}
-                    </Link>
+                    {href === "client" ? (
+                      <SwitchSpace to="client" className="inline-flex min-h-10 items-center text-sm hover:underline" />
+                    ) : (
+                      <Link href={href} className="inline-flex min-h-10 items-center text-sm hover:underline">
+                        {name}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

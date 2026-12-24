@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { openShop } from "@/app/actions/seller";
 import { AddPhone } from "@/components/add-phone";
 import { SellLogin } from "@/components/sell-login";
+import { SwitchSpace } from "@/components/switch-space";
 import { ActionForm } from "@/components/seller-forms";
 import { CategorySelect, field, hint } from "@/components/seller-pages";
 import { btn, Crumbs, h1, input, Notice, textLink } from "@/components/ui";
@@ -29,9 +30,7 @@ async function Start() {
     return (
       <Notice>
         <p>{t.sellPage.hasShop(session.shop.name)}</p>
-        <Link href={signInTo("seller")} className={btn.green}>
-          {t.space.manageShop}
-        </Link>
+        <SwitchSpace to="seller" className={btn.green} label={t.space.manageShop} />
       </Notice>
     );
   const phoneChannels = status.code_channels.filter((c) => c !== "email");

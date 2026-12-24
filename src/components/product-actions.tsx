@@ -67,6 +67,7 @@ export function ProductActions({ p }: { p: P }) {
           onClick={() => {
             if (own) return toast(t.errors.own_shop);
             if (logged) setWindow("contact");
+            else if (session?.has_profile) toast(t.errors.wrong_space);
             else openLogin({ kind: "contact", ready });
           }}
           className={`${btn.contact} flex-[1_1_240px]`}
@@ -74,7 +75,13 @@ export function ProductActions({ p }: { p: P }) {
           <Bubble />
           {t.product.contact}
         </button>
-        <FavoriteButton id={p.id} on={!!session?.favorites.includes(p.id)} logged={logged} own={own} />
+        <FavoriteButton
+          id={p.id}
+          on={!!session?.favorites.includes(p.id)}
+          logged={logged}
+          own={own}
+          wrongSpace={!!session?.has_profile && !logged}
+        />
         <button type="button" onClick={() => setWindow("share")} aria-label={t.product.share} className={round}>
           <ShareIcon />
         </button>
@@ -89,7 +96,19 @@ export function ProductActions({ p }: { p: P }) {
   );
 }
 
-function FavoriteButton({ id, on, logged, own }: { id: string; on: boolean; logged: boolean; own: boolean }) {
+function FavoriteButton({
+  id,
+  on,
+  logged,
+  own,
+  wrongSpace,
+}: {
+  id: string;
+  on: boolean;
+  logged: boolean;
+  own: boolean;
+  wrongSpace: boolean;
+}) {
   const { openLogin, toast } = useApp();
   const [shown, show] = useOptimistic(on);
   const [, start] = useTransition();
@@ -100,6 +119,7 @@ function FavoriteButton({ id, on, logged, own }: { id: string; on: boolean; logg
       aria-label={t.product.favorite}
       onClick={() => {
         if (own) return toast(t.errors.own_shop);
+        if (wrongSpace) return toast(t.errors.wrong_space);
         if (!logged) return openLogin();
         start(async () => {
           show(!shown);

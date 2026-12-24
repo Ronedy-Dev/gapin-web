@@ -184,6 +184,7 @@ export const equipe = {
     reason: "Dernier motif communiqué",
     identity: "Pièce d’identité",
     noIdentity: "Aucune pièce envoyée.",
+    testShop: "Boutique d’essai : le numéro de ce compte n’est pas vérifié, et la pièce peut être fictive.",
     types: {
       cni: "Carte nationale d’identité",
       passport: "Passeport",
@@ -225,6 +226,7 @@ export const equipe = {
       identity_required: "Il n’y a pas de pièce valide : demandez une nouvelle pièce.",
       own_shop: "Vous ne pouvez pas décider pour votre propre boutique.",
       account_blocked: "Le compte du vendeur est bloqué.",
+      phone_required: "Le numéro de ce vendeur n’est pas vérifié.",
       not_allowed: "Décision refusée : droit manquant, ou numéro de pièce ou de téléphone banni.",
     } as Record<string, string>,
     failed: "La décision n’a pas été enregistrée. Réessayez.",

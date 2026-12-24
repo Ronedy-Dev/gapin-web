@@ -39,6 +39,7 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
         <h1 className={h1}>{shop.shop_name}</h1>
         <span className={`${chip} bg-brume`}>{t.status[shop.status]}</span>
       </div>
+      {shop.phone_verified === false && <Notice>{t.testShop}</Notice>}
       <dl className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
         <Info name={t.country}>{staff.countries.find((c) => c.code === shop.country_code)?.name}</Info>
         <Info name={t.market}>{market ?? equipe.list.noMarket}</Info>

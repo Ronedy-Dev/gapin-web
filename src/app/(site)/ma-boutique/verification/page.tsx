@@ -4,8 +4,24 @@ import { SellerPage } from "@/components/seller-pages";
 import { Notice } from "@/components/ui";
 import { t } from "@/i18n";
 import { identityOpen } from "@/server/identity";
+import { isTestAccount } from "@/server/test-account";
+import type { MyShop } from "@/server/my-shop";
 
 export const metadata: Metadata = { title: "Vérification – Gapin", robots: { index: false } };
+
+async function Upload({ shop }: { shop: MyShop }) {
+  const v = t.seller.verification;
+  const testing = await isTestAccount();
+  if (!testing && !identityOpen()) return <Notice>{v.closed}</Notice>;
+  return (
+    <>
+      <p className="leading-normal text-ardoise">{v.intro}</p>
+      {testing && <Notice>{v.testing}</Notice>}
+      {shop.rejectionReason && <Notice>{t.seller.reason(shop.rejectionReason)}</Notice>}
+      <IdentityForm types={shop.country.accepted_id_types} />
+    </>
+  );
+}
 
 export default function Page() {
   const v = t.seller.verification;
@@ -19,14 +35,8 @@ export default function Page() {
               <p>{t.seller.statuses[shop.status].text}</p>
               <p>{v.none}</p>
             </Notice>
-          ) : !identityOpen() ? (
-            <Notice>{v.closed}</Notice>
           ) : (
-            <>
-              <p className="leading-normal text-ardoise">{v.intro}</p>
-              {shop.rejectionReason && <Notice>{t.seller.reason(shop.rejectionReason)}</Notice>}
-              <IdentityForm types={shop.country.accepted_id_types} />
-            </>
+            <Upload shop={shop} />
           )}
         </div>
       )}

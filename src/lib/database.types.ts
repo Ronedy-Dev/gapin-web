@@ -972,6 +972,7 @@ export type Database = {
         }[];
       };
       my_shop_stats: { Args: { p_days: number }; Returns: Json };
+      my_test_account: { Args: Record<PropertyKey, never>; Returns: boolean };
       open_identity: {
         Args: { p_seller: string };
         Returns: {

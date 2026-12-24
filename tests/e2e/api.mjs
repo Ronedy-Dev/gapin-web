@@ -903,6 +903,18 @@ check("notification du nouvel avis", page.text.includes("Nouvel avis") && page.h
 done = await sellerWeb.act("markNotificationsRead", []);
 page = await sellerWeb.get("/mon-espace?rubrique=notifications");
 check("notifications marquées comme lues", !page.text.includes("Nouveau ·"));
+// Boutique non visible : aucun produit ne doit être annoncé « En ligne »
+page = await sellerWeb.get("/ma-boutique/produits");
+check("boutique vérifiée : produit annoncé en ligne", page.text.includes("En ligne"));
+sql(`update public.sellers set status = 'draft' where id = '${S}'`);
+page = await sellerWeb.get("/ma-boutique/produits");
+check(
+  "boutique non vérifiée : « Pas encore visible » et étape suivante",
+  page.text.includes("Pas encore visible") &&
+    !page.text.includes("En ligne") &&
+    page.html.includes("/ma-boutique/verification"),
+);
+sql(`update public.sellers set status = 'verified' where id = '${S}'`);
 const complaint = new FormData();
 complaint.set("reason", sql("select min(id) from public.report_reasons"));
 done = await site.act("report", ["seller", S, complaint]);

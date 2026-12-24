@@ -2,7 +2,9 @@ import Link from "next/link";
 import { t } from "@/i18n";
 import { myShop, type MyShop } from "@/server/my-shop";
 import { Suspense } from "react";
-import { Crumbs, h1, input, label, Notice } from "./ui";
+import { identityOpen } from "@/server/identity";
+import { isTestAccount } from "@/server/test-account";
+import { btn, Crumbs, h1, input, label, Notice } from "./ui";
 
 export const field = `${label} flex flex-col gap-1.5`;
 export const hint = "text-sm font-normal text-ardoise";
@@ -65,6 +67,22 @@ async function Content({ tab, render }: { tab?: Tab; render: (shop: MyShop) => R
         ))}
       </nav>
       {render(shop)}
+    </>
+  );
+}
+
+/** Pourquoi la boutique n'est pas visible, et le bouton de l'étape suivante quand elle est faisable. */
+export async function NextStep({ shop }: { shop: MyShop }) {
+  const toSend = shop.status === "draft" || shop.status === "rejected";
+  const open = toSend && (identityOpen() || (await isTestAccount()));
+  return (
+    <>
+      <p>{toSend && !open ? t.seller.verification.closed : t.seller.statuses[shop.status].text}</p>
+      {open && (
+        <Link href="/ma-boutique/verification" className={btn.green}>
+          {t.seller.verify}
+        </Link>
+      )}
     </>
   );
 }

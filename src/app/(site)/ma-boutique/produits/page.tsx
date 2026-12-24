@@ -3,7 +3,7 @@ import Link from "next/link";
 import { deleteProduct, setProductStatus } from "@/app/actions/seller";
 import { Photo } from "@/components/photo";
 import { ActionButton, DeleteButton } from "@/components/seller-forms";
-import { SellerPage } from "@/components/seller-pages";
+import { NextStep, SellerPage } from "@/components/seller-pages";
 import { btn, chip, Notice, textLink } from "@/components/ui";
 import { t } from "@/i18n";
 import { firstDay, price } from "@/lib/format";
@@ -38,13 +38,22 @@ async function Products({ shop }: { shop: MyShop }) {
         )}
       </div>
       {full && <Notice>{p.full}</Notice>}
-      {shop.status !== "verified" && <Notice>{p.hiddenShop}</Notice>}
+      {shop.status !== "verified" && (
+        <Notice>
+          <div className="flex flex-col items-start gap-2">
+            <p className="font-semibold">{p.hiddenShop}</p>
+            <NextStep shop={shop} />
+          </div>
+        </Notice>
+      )}
       {!data.length && <Notice>{p.empty}</Notice>}
       <ul className="flex flex-col gap-3">
         {data.map((x) => {
           const cover = x.product_images.sort((a, b) => a.position - b.position)[0]?.storage_key ?? null;
           const contacts = x.product_stats_daily.filter((d) => d.day >= since).reduce((n, d) => n + d.contacts, 0);
           const removed = x.status === "removed";
+          // « En ligne » ne vaut que si la boutique est visible
+          const unseen = x.status === "active" && shop.status !== "verified";
           return (
             <li key={x.id} className="flex flex-col gap-3 rounded-2xl border border-brume p-3">
               <div className="flex gap-3">
@@ -60,8 +69,8 @@ async function Products({ shop }: { shop: MyShop }) {
                     <span className="font-semibold break-words">{x.title}</span>
                   )}
                   <span className="font-titre font-bold tabular-nums">{price(x.price, x.currency)}</span>
-                  <span className={`${chip} ${x.status === "active" ? "bg-menthe text-sapin" : "bg-nuage"}`}>
-                    {p.statuses[x.status]}
+                  <span className={`${chip} ${x.status === "active" && !unseen ? "bg-menthe text-sapin" : "bg-nuage"}`}>
+                    {unseen ? p.unseen : p.statuses[x.status]}
                   </span>
                   <span className="text-[13px] text-ardoise">{p.contacts(contacts)}</span>
                 </div>

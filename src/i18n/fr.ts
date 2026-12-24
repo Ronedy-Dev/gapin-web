@@ -375,7 +375,7 @@ export const fr = {
       intro:
         "Gapin vérifie chaque vendeur. Vos photos sont chiffrées, jamais publiées, et seules les personnes chargées de la vérification les voient.",
       closed:
-        "L’envoi des pièces d’identité n’est pas encore ouvert. Votre boutique est enregistrée ; vous pouvez déjà préparer vos produits.",
+        "Votre boutique est enregistrée, mais pas encore visible : l’envoi des pièces d’identité n’est pas ouvert. Vous pouvez déjà préparer vos produits.",
       none: "Aucune pièce à envoyer pour le moment.",
       type: "Type de pièce",
       types: {
@@ -421,7 +421,8 @@ export const fr = {
         string
       >,
       hide: "Masquer",
-      show: "Remettre en ligne",
+      show: "Remettre en vente",
+      unseen: "Pas encore visible",
       soldOut: "Marquer épuisé",
       edit: "Modifier",
       remove: "Supprimer",

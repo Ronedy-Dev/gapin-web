@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { t } from "@/i18n";
+import { signInTo } from "@/lib/space";
+import { getSession } from "@/server/session";
 import { Logo } from "./ui";
 
 const columns = [
@@ -29,7 +32,40 @@ const columns = [
   },
 ];
 
+const sellerColumns = [
+  {
+    title: t.header.myShop,
+    links: [
+      ["/ma-boutique", t.seller.tabs.home],
+      ["/ma-boutique/produits", t.seller.tabs.products],
+      ["/ma-boutique/avis", t.seller.tabs.reviews],
+      ["/ma-boutique/profil", t.seller.tabs.profile],
+    ],
+  },
+  {
+    title: t.footer.account,
+    links: [
+      ["/ma-boutique/notifications", t.seller.tabs.notifications],
+      ["/ma-boutique/compte", t.seller.tabs.account],
+      [signInTo("client"), t.header.toClient],
+    ],
+  },
+  columns[2],
+];
+
 export function Footer() {
+  return (
+    <Suspense fallback={<Foot columns={[columns[0], columns[2]]} />}>
+      <BySpace />
+    </Suspense>
+  );
+}
+
+async function BySpace() {
+  return <Foot columns={(await getSession())?.space === "seller" ? sellerColumns : columns} />;
+}
+
+function Foot({ columns }: { columns: { title: string; links: string[][] }[] }) {
   return (
     <footer className="mt-auto bg-bleu text-brume">
       {/* Rappel de l'auvent rayé de l'étal */}

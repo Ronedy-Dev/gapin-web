@@ -235,6 +235,8 @@ export async function shop(slug: string) {
   return s && { ...s, products: await shopProducts(s.id, 100) };
 }
 
+export type Shop = NonNullable<Awaited<ReturnType<typeof shop>>>;
+
 export async function reportReasons() {
   "use cache";
   cacheLife(SHORT);

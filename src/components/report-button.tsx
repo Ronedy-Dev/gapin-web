@@ -10,18 +10,21 @@ import { Alert, btn, input, label, quiet } from "./ui";
 export function ReportButton({
   type,
   target,
+  slug,
   about,
   text,
   reasons,
 }: {
   type: "product" | "seller" | "review";
   target: string;
+  /** Boutique visée : on ne signale pas la sienne. Absent pour un avis reçu. */
+  slug?: string;
   about: string;
   text: string;
   reasons: { id: number; label: string }[];
 }) {
   const session = useSession();
-  const { openLogin } = useApp();
+  const { openLogin, toast } = useApp();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string>();
@@ -31,7 +34,9 @@ export function ReportButton({
       <button
         type="button"
         onClick={() => {
-          if (!session?.has_profile) return openLogin();
+          if (slug && session?.shop?.slug === slug) return toast(t.errors.own_shop);
+          // Un vendeur signale un avis depuis son espace ; le reste se signale côté client
+          if (!session?.has_profile || (type !== "review" && session.space !== "client")) return openLogin();
           setDone(false);
           setError(undefined);
           setOpen(true);

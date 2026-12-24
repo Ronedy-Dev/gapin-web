@@ -1,3 +1,4 @@
+import type { Space } from "@/lib/space";
 import type { Channel } from "@/server/channels";
 
 export type LoginState = {
@@ -8,5 +9,6 @@ export type LoginState = {
   error?: string;
   info?: string;
   name?: string;
+  space?: Space;
   shop?: { name: string; slug: string; status: string };
 };

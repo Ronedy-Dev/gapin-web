@@ -21,7 +21,7 @@ export function AccountButton() {
       href="/connexion"
       onClick={(e) => {
         e.preventDefault();
-        openLogin();
+        openLogin({ kind: "login" });
       }}
       className={style}
     >

@@ -129,3 +129,26 @@ export function AccountExit() {
     </>
   );
 }
+
+export function LogoutButton({ className }: { className: string }) {
+  const router = useRouter();
+  const { toast } = useApp();
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const result = await signOut().catch(() => ({ error: t.errors.other }));
+          if ("error" in result) return toast(result.error);
+          toast(t.space.loggedOut);
+          router.push("/");
+        })
+      }
+      className={className}
+    >
+      {t.space.logout}
+    </button>
+  );
+}

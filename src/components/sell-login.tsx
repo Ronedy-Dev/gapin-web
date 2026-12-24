@@ -1,6 +1,7 @@
 "use client";
 
 import { t } from "@/i18n";
+import { signInTo } from "@/lib/space";
 import { useApp } from "./providers";
 import { btn } from "./ui";
 
@@ -9,10 +10,10 @@ export function SellLogin() {
   const { openLogin } = useApp();
   return (
     <a
-      href="/connexion"
+      href={signInTo("seller")}
       onClick={(e) => {
         e.preventDefault();
-        openLogin();
+        openLogin({ kind: "login", space: "seller" });
       }}
       className={btn.primary}
     >

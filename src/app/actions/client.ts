@@ -8,11 +8,15 @@ import { errorText } from "@/i18n";
 import { COUNTRY_COOKIE } from "@/lib/country";
 import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
+import { SELLER_KINDS, type Space } from "@/lib/space";
+import { getSession } from "@/server/session";
 import { openText, whatsappContext } from "@/server/fields";
 import { whatsappLink } from "@/server/phone";
 
 type Result = { ok: true } | { error: string };
 const id = z.guid();
+/** Les gestes de client ne valent que depuis l'espace client. */
+const asClient = async () => (await getSession())?.space === "client";
 
 /** Erreur lisible pour l'utilisateur ; le détail technique reste sur le serveur. */
 function failure(error: { code?: string; message: string }): { error: string } {
@@ -37,6 +41,7 @@ export async function chooseCountry(form: FormData) {
 /** Favori ou vendeur suivi : la base vérifie que la ligne est bien celle de l'utilisateur. */
 export async function toggle(kind: "favorite" | "follow", target: string, on: boolean): Promise<Result> {
   if (!id.safeParse(target).success) return { error: errorText(undefined) };
+  if (!(await asClient())) return { error: errorText("not_allowed") };
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { error: errorText("not_allowed") };
@@ -62,6 +67,7 @@ export async function contactSeller(
 ): Promise<{ url: string } | { error: string }> {
   const input = z.object({ sellerId: id, productId: id }).safeParse({ sellerId, productId });
   if (!input.success) return { error: errorText(undefined) };
+  if (!(await asClient())) return { error: errorText("not_allowed") };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("contact_seller", { p_seller: sellerId, p_product: productId });
   if (error) return failure(error);
@@ -89,6 +95,7 @@ export async function report(type: "product" | "seller" | "review", target: stri
     .object({ target: id, reason: z.coerce.number().int().positive(), comment: z.string().trim().max(1000) })
     .safeParse({ target, reason: form.get("reason"), comment: form.get("comment") ?? "" });
   if (!input.success || !["product", "seller", "review"].includes(type)) return { error: errorText(undefined) };
+  if (type !== "review" && !(await asClient())) return { error: errorText("not_allowed") };
   const { error } = await (
     await createClient()
   ).rpc("create_report", {
@@ -105,6 +112,7 @@ export async function rate(productId: string, form: FormData): Promise<Result> {
     .object({ productId: id, rating: z.coerce.number().int().min(1).max(5), comment: z.string().trim().max(1000) })
     .safeParse({ productId, rating: form.get("rating"), comment: form.get("comment") ?? "" });
   if (!input.success) return { error: errorText(undefined) };
+  if (!(await asClient())) return { error: errorText("not_allowed") };
   const { error } = await (
     await createClient()
   ).rpc("create_review", {
@@ -117,9 +125,18 @@ export async function rate(productId: string, form: FormData): Promise<Result> {
   return { ok: true };
 }
 
+/** Ne marque que les notifications affichées dans l'espace ouvert. */
 export async function markNotificationsRead() {
+  const space: Space | null | undefined = (await getSession())?.space;
+  if (!space) return;
   // La base ne laisse marquer que les siennes, et seulement la date de lecture
-  await (await createClient()).from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
+  const update = (await createClient())
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .is("read_at", null);
+  await (space === "seller"
+    ? update.in("kind", [...SELLER_KINDS, "message"])
+    : update.not("kind", "in", `(${SELLER_KINDS.join(",")})`));
 }
 
 export async function signOut(): Promise<Result> {

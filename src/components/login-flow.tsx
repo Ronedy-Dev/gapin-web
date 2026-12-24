@@ -3,6 +3,7 @@
 import { use, useActionState, useEffect, useRef, useState } from "react";
 import { login } from "@/app/actions/login";
 import { t } from "@/i18n";
+import type { Space } from "@/lib/space";
 import type { Channel } from "@/server/channels";
 import type { LoginState } from "./login-state";
 import { TurnstileWidget } from "./turnstile-widget";
@@ -13,11 +14,13 @@ type Props = {
   options: Promise<LoginOptions>;
   initial?: LoginState;
   intro: string;
+  /** Espace imposé par l’endroit d’où l’on vient ; sans lui, la personne choisit. */
+  space?: Space;
   done: (state: LoginState) => React.ReactNode;
   onStep?: (step: LoginState["step"]) => void;
 };
 
-export function LoginFlow({ options, initial = { step: "contact" }, intro, done, onStep }: Props) {
+export function LoginFlow({ options, initial = { step: "contact" }, intro, space, done, onStep }: Props) {
   const { channels, termsVersion, turnstileKey } = use(options);
   const [state, action, pending] = useActionState(login, initial);
   useEffect(() => onStep?.(state.step), [state.step, onStep]);
@@ -69,7 +72,11 @@ export function LoginFlow({ options, initial = { step: "contact" }, intro, done,
       <CodeStep key={state.channel} state={state} action={action} pending={pending} sms={channels.includes("sms")} />
     );
   if (!channels.length) return <p>{t.login.unavailable}</p>;
-  return <ContactStep {...{ state, action, pending, channels, intro, turnstileKey }} />;
+  return (
+    <ContactStep {...{ state, action, pending, channels, intro, turnstileKey }}>
+      {space ? <input type="hidden" name="space" value={space} /> : <SpaceChoice chosen={state.space ?? "client"} />}
+    </ContactStep>
+  );
 }
 
 type StepProps = { state: LoginState; action: (form: FormData) => void; pending: boolean };
@@ -81,13 +88,15 @@ export function ContactStep({
   channels,
   intro,
   turnstileKey,
-}: StepProps & { channels: Channel[]; intro: string; turnstileKey?: string }) {
+  children,
+}: StepProps & { channels: Channel[]; intro: string; turnstileKey?: string; children?: React.ReactNode }) {
   const first = state.channel && channels.includes(state.channel) ? state.channel : channels[0];
   const [channel, setChannel] = useState<Channel>(first);
   const mail = channel === "email";
   return (
     <form action={action} className="flex flex-col gap-3.5">
       <p className="text-sm leading-normal text-ardoise">{intro}</p>
+      {children}
       <fieldset className={channels.length > 1 ? "" : "sr-only"}>
         <legend className="sr-only">{t.login.via}</legend>
         <div className="grid auto-cols-fr grid-flow-col gap-2">
@@ -136,6 +145,25 @@ export function ContactStep({
         {pending ? t.login.sending : t.login.send}
       </button>
     </form>
+  );
+}
+
+function SpaceChoice({ chosen }: { chosen: Space }) {
+  return (
+    <fieldset>
+      <legend className={`${label} mb-1.5`}>{t.login.as}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {(["client", "seller"] as const).map((x) => (
+          <label
+            key={x}
+            className="flex h-11 items-center justify-center rounded-xl border-2 border-brume text-sm font-semibold transition-colors has-checked:border-bleu has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-orange"
+          >
+            <input type="radio" name="space" value={x} defaultChecked={x === chosen} className="sr-only" />
+            {t.login.spaces[x]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

@@ -44,6 +44,7 @@ export default function LoginDialog({
         initial={{ step: session && !session.has_profile ? "profile" : "contact" }}
         intro={contact ? t.login.contactIntro : t.login.intro}
         onStep={setStep}
+        space={last.kind === "login" ? last.space : "client"}
         done={(state) => (contact ? last.ready : <LoginDone state={state} onLeave={onClose} />)}
       />
     </Dialog>

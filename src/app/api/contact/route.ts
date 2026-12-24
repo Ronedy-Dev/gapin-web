@@ -9,7 +9,7 @@ const body = z.strictObject({ sellerId: z.uuid(), productId: z.uuid().nullish() 
 type Row = { whatsapp_enc: string; product_title: string | null; price: number | null; currency: string | null };
 
 export const POST = handle(async (request: Request) => {
-  const { supabase } = await requireUser(request);
+  const { supabase } = await requireUser(request, "client");
   const { sellerId, productId } = await readJson(request, body);
   // La base vérifie le compte, la boutique et les limites, puis enregistre le contact
   const { data, error } = await supabase.rpc("contact_seller", {

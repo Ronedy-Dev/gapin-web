@@ -11,6 +11,7 @@ import { CHANNELS } from "@/server/channels";
 import { clientIp, openPending, PENDING_COOKIE, sealPending, sendCode, verifyCode, type Pending } from "@/server/login";
 import { loginPhone } from "@/server/phone";
 import { getSession } from "@/server/session";
+import { markSpace } from "@/server/space";
 import { isHuman } from "@/server/turnstile";
 import type { LoginState } from "@/components/login-state";
 
@@ -37,12 +38,12 @@ export async function login(prev: LoginState, form: FormData): Promise<LoginStat
   const here = { step: "code", channel: pending.channel, target: pending.target } as const;
   if (intent === "change") {
     (await cookies()).delete(PENDING_COOKIE);
-    return { step: "contact", channel: pending.channel };
+    return { step: "contact", channel: pending.channel, space: pending.space };
   }
   if (intent === "resend" || intent === "sms") {
     // Seul changement permis ici : passer de WhatsApp au SMS, vers le même numéro
     const channel = intent === "sms" && pending.channel === "whatsapp" ? "sms" : pending.channel;
-    const sent = await sendCode({ channel, target: pending.target, country: pending.country });
+    const sent = await sendCode({ channel, target: pending.target, country: pending.country, space: pending.space });
     if ("error" in sent) return { ...here, error: sent.error };
     return { ...(await remember(sent.pending)), info: t.login.resent };
   }
@@ -52,6 +53,7 @@ export async function login(prev: LoginState, form: FormData): Promise<LoginStat
   if ("error" in result) return { ...here, error: result.error };
   (await cookies()).delete(PENDING_COOKIE);
   await (await createClient()).rpc("reopen_my_account"); // revenir dans les 30 jours annule la suppression
+  await markSpace(pending.space ?? "client");
   return finish();
 }
 
@@ -59,13 +61,14 @@ async function finish(): Promise<LoginState> {
   const session = await getSession();
   refresh();
   if (!session?.has_profile) return { step: "profile" };
-  return { step: "done", name: session.name ?? "", shop: session.shop ?? undefined };
+  return { step: "done", name: session.name ?? "", shop: session.shop ?? undefined, space: session.space ?? "client" };
 }
 
 async function send(form: FormData): Promise<LoginState> {
   const channel = z.enum(CHANNELS).safeParse(form.get("channel")).data ?? "email";
   const value = field(form, "contact").slice(0, 254);
-  const back = { step: "contact", channel, value } as const;
+  const space = field(form, "space") === "seller" ? "seller" : "client";
+  const back = { step: "contact", channel, value, space } as const;
   if (!(await isHuman(field(form, "cf-turnstile-response"), await clientIp())))
     return { ...back, error: t.login.robot };
   let target: string | null | undefined;
@@ -79,7 +82,7 @@ async function send(form: FormData): Promise<LoginState> {
     target = loginPhone(value, country, open);
   }
   if (!target) return { ...back, error: channel === "email" ? t.login.badEmail : t.login.badPhone };
-  const sent = await sendCode({ channel, target, country });
+  const sent = await sendCode({ channel, target, country, space });
   return "error" in sent ? { ...back, error: sent.error } : remember(sent.pending);
 }
 

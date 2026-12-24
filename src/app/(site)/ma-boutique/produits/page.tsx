@@ -61,8 +61,8 @@ async function Products({ shop }: { shop: MyShop }) {
                   <Photo image={cover} alt="" sizes="80px" className="aspect-square rounded-xl" />
                 </span>
                 <div className="flex min-w-0 flex-col items-start gap-1">
-                  {shop.status === "verified" && (x.status === "active" || x.status === "sold_out") ? (
-                    <Link href={`/p/${x.id}`} className={`${textLink} font-semibold break-words`}>
+                  {x.status === "active" || x.status === "sold_out" ? (
+                    <Link href={`/ma-boutique/apercu/${x.id}`} className={`${textLink} font-semibold break-words`}>
                       {x.title}
                     </Link>
                   ) : (

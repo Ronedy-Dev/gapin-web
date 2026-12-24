@@ -5,12 +5,14 @@ import { publicEnv } from "@/lib/env";
 import { createClient as cookieClient } from "@/lib/supabase/server";
 import { isSameOrigin } from "./csrf";
 import { ApiError } from "./http";
+import type { Space } from "@/lib/space";
+import { getSession } from "./session";
 
 /**
  * Identifie l'appelant : jeton « Bearer » (applis mobiles) ou cookie de session (web, avec contrôle CSRF).
  * Le client renvoyé agit AU NOM de l'utilisateur : la base applique ses règles.
  */
-export async function requireUser(request: Request) {
+export async function requireUser(request: Request, space?: Space) {
   const header = request.headers.get("authorization");
   let supabase;
   let token: string | undefined;
@@ -29,5 +31,7 @@ export async function requireUser(request: Request) {
   // getUser interroge le serveur d'authentification : une session révoquée est refusée
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) throw new ApiError(401, "unauthorized");
+  // Web seulement : les futures applis mobiles choisiront leur espace de leur côté
+  if (space && !header && (await getSession())?.space !== space) throw new ApiError(403, "wrong_space");
   return { supabase, userId: data.user.id };
 }

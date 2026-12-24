@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { signInTo } from "@/lib/space";
 import { createClient } from "@/lib/supabase/server";
 import { openText, whatsappContext } from "./fields";
 import { getSession } from "./session";
@@ -11,8 +12,9 @@ import { getSession } from "./session";
  */
 export const myShop = cache(async () => {
   const session = await getSession();
-  if (!session?.has_profile) redirect("/connexion");
+  if (!session?.has_profile) redirect(signInTo("seller"));
   if (!session.shop) redirect("/vendre");
+  if (session.space !== "seller") redirect(signInTo("seller"));
   if (session.shop.status === "suspended" || session.shop.status === "banned") return { blocked: true as const };
 
   const supabase = await createClient();

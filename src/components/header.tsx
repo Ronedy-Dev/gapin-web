@@ -4,10 +4,13 @@ import { Suspense } from "react";
 import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
 import { currencyName } from "@/lib/format";
+import { signInTo } from "@/lib/space";
+import { getSession } from "@/server/session";
 import { AccountButton } from "./account-button";
 import { CountryMenu } from "./country-menu";
 import { Globe, Loupe } from "./icons";
-import { Logo } from "./ui";
+import { LogoutButton } from "./space";
+import { chip, Logo } from "./ui";
 
 const pillButton =
   "flex h-11 items-center justify-center gap-1.5 rounded-full border border-trait bg-white text-sm font-medium text-bleu max-lg:w-[76px] lg:px-3.5";
@@ -26,7 +29,46 @@ async function Countries() {
 /** Toujours visible en haut, à hauteur constante (--entete). Deux rangées sur téléphone, une à partir de 1024 px. */
 export function Header() {
   return (
-    <header className="sticky top-0 z-10 h-(--entete) border-b border-brume bg-white px-3 sm:px-5 [@media(max-height:500px)]:static">
+    /* Tant que l’espace n’est pas connu : ni « Vendre » ni compte, pour qu’un vendeur ne les voie jamais */
+    <Suspense fallback={<ClientHeader shell />}>
+      <BySpace />
+    </Suspense>
+  );
+}
+
+const bar =
+  "sticky top-0 z-10 h-(--entete) border-b border-brume bg-white px-3 sm:px-5 [@media(max-height:500px)]:static";
+
+/** Connecté comme vendeur : rien que la gestion de la boutique, et les deux sorties. */
+async function BySpace() {
+  if ((await getSession())?.space !== "seller") return <ClientHeader />;
+  const link = "flex h-11 items-center px-1.5 text-sm font-medium whitespace-nowrap lg:px-3";
+  return (
+    <header className={bar}>
+      <div className="mx-auto flex h-full max-w-[1200px] flex-wrap content-center items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex items-center gap-2.5">
+          <Link href="/ma-boutique" aria-label={t.header.logo} className="flex-none">
+            <Logo width={120} height={39} />
+          </Link>
+          <span className={`${chip} bg-menthe text-sapin`}>{t.header.sellerSpace}</span>
+        </div>
+        <nav aria-label={t.header.sellerSpace} className="flex items-center gap-1 max-sm:w-full lg:gap-2.5">
+          <Link href="/ma-boutique" className={link}>
+            {t.header.myShop}
+          </Link>
+          <Link href={signInTo("client")} className={link}>
+            {t.header.toClient}
+          </Link>
+          <LogoutButton className={link} />
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function ClientHeader({ shell }: { shell?: boolean }) {
+  return (
+    <header className={bar}>
       <div className="relative mx-auto flex h-full max-w-[1200px] flex-wrap content-center items-center gap-x-2 gap-y-1 lg:flex-nowrap lg:gap-x-4">
         <Link href="/" aria-label={t.header.logo} className="order-1 flex-none">
           <Logo width={120} height={39} />
@@ -72,20 +114,26 @@ export function Header() {
           </button>
         </Form>
         <div className="order-2 ml-auto flex flex-none items-center gap-1 lg:order-4 lg:ml-0 lg:gap-2.5">
-          <Link
-            href="/vendre"
-            className="flex h-11 items-center rounded-full border-2 border-bleu px-3 font-titre text-sm font-semibold lg:px-4"
-          >
-            <span className="lg:hidden">{t.header.sellShort}</span>
-            <span className="max-lg:hidden">{t.header.sell}</span>
-          </Link>
-          <Suspense
-            fallback={
-              <span className="flex h-11 items-center px-1.5 text-sm font-medium lg:px-3">{t.header.loginShort}</span>
-            }
-          >
-            <AccountButton />
-          </Suspense>
+          {!shell && (
+            <>
+              <Link
+                href="/vendre"
+                className="flex h-11 items-center rounded-full border-2 border-bleu px-3 font-titre text-sm font-semibold lg:px-4"
+              >
+                <span className="lg:hidden">{t.header.sellShort}</span>
+                <span className="max-lg:hidden">{t.header.sell}</span>
+              </Link>
+              <Suspense
+                fallback={
+                  <span className="flex h-11 items-center px-1.5 text-sm font-medium lg:px-3">
+                    {t.header.loginShort}
+                  </span>
+                }
+              >
+                <AccountButton />
+              </Suspense>
+            </>
+          )}
         </div>
       </div>
     </header>

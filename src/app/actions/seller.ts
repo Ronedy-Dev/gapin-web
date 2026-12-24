@@ -11,7 +11,9 @@ import { ApiError, fromDb } from "@/server/http";
 import { reencodeImage } from "@/server/images";
 import { saveShopLocation } from "@/server/location";
 import { loginPhone } from "@/server/phone";
+import { getSession } from "@/server/session";
 import { changeShop, createShop, myShopId } from "@/server/shop";
+import { markSpace } from "@/server/space";
 import { adminClient } from "@/server/supabase-admin";
 
 /*
@@ -30,7 +32,13 @@ const optional = (max: number) =>
     .max(max)
     .transform((v) => v || null);
 
+/** Toute gestion de boutique exige l'espace vendeur, ouvert par une authentification. */
 async function seller() {
+  if ((await getSession())?.space !== "seller") throw new ApiError(403, "not_allowed");
+  return account();
+}
+
+async function account() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) throw new ApiError(401, "not_allowed");
@@ -62,7 +70,7 @@ async function whatsappNumber(value: string, country: string) {
 
 export async function openShop(form: FormData): Promise<SellerResult> {
   return run(async () => {
-    const { userId } = await seller();
+    const { userId } = await account();
     const { country } = await currentCountry();
     const input = z
       .object({
@@ -79,6 +87,7 @@ export async function openShop(form: FormData): Promise<SellerResult> {
       });
     const whatsapp = await whatsappNumber(text(form, "whatsapp"), country.code);
     await createShop(userId, { ...input, country: country.code, whatsapp });
+    await markSpace("seller"); // boutique ouverte dans cette session : pas de second code
     return { ok: true, to: "/ma-boutique/verification" };
   });
 }

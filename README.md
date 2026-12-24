@@ -78,8 +78,16 @@ update private.platform_settings set value = '["vendeur.essai@exemple.com"]' whe
 - **Pièces d'identité : envoi fermé en ligne** tant que les textes légaux et le test d'intrusion ne sont pas faits. Pour l'ouvrir : variable `IDENTITY_UPLOAD=on` chez l'hébergeur. En local, toujours ouvert.
 - Statistiques (7 ou 30 jours) : une fiche ou une boutique compte une vue par jour et par navigateur, jamais pour son vendeur ; les vues partent par lots vers `/api/views` (limite par adresse si `TRUSTED_IP_HEADER` est réglé, sinon limite globale). Ce sont des ordres de grandeur, pas une mesure infalsifiable.
 - Adresse exacte et position GPS (`/ma-boutique/profil`) : chiffrées par le serveur, jamais publiques. L’équipe ayant le droit `validate` les affiche sur la fiche de la boutique, avec trace au journal.
-- Avis (`/ma-boutique/avis`) : une réponse publique par avis, signalement d’un avis abusif. Les notifications se lisent dans Mon espace.
+- Avis (`/ma-boutique/avis`) : une réponse publique par avis, signalement d’un avis abusif. Les notifications se lisent dans `/ma-boutique/notifications` (boutique) et Mon espace (client).
 - Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket public `products`. Laisser `NEXT_PUBLIC_IMAGES_URL` vide.
+
+## Espaces client et vendeur
+
+Un seul compte, deux espaces étanches. L’espace est choisi à la connexion, scellé dans un cookie chiffré lié à la session, et vérifié par le serveur (pages, actions, routes appelées par cookie). Changer d’espace demande un nouveau code. Sans ce cookie, un compte avec boutique doit se reconnecter.
+
+`/ma-boutique/apercu` montre la boutique comme un client la voit, même avant vérification, à son seul propriétaire.
+
+Limite : les appels avec jeton `Bearer` (futures applis mobiles) ne sont pas concernés.
 
 ## Équipe et droits
 

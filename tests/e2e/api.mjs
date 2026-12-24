@@ -750,6 +750,19 @@ done = await site.act("report", ["seller", S, complaint]);
 check("signalement envoyé", done.value?.ok === true, done.reply.slice(0, 300));
 done = await site.act("report", ["seller", S, complaint]);
 check("signalement en double refusé", !!done.value?.error);
+const sendViews = (origin) =>
+  fetch(`${APP}/api/views`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ products: [product], shops: [S] }),
+  });
+check("vues envoyées depuis un autre site refusées", (await sendViews("https://evil.test")).status === 403);
+check("lot de vues accepté", (await sendViews(APP)).status === 204);
+check(
+  "vues comptées pour le produit et la boutique",
+  sql(`select concat_ws(' ', (select views from public.product_stats_daily where product_id = '${product}'),
+    (select shop_views from public.seller_stats_daily where seller_id = '${S}' and day = current_date))`) === "1 1",
+);
 check(
   "réglages : langue et pays",
   (await site.get("/mon-espace?rubrique=reglages")).text.includes("Télécharger mes données"),

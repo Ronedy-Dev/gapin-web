@@ -297,6 +297,30 @@ select t.deny('ni ne retire le produit', 'not_allowed', $q$select public.moderat
 select t.staff(:'mod'); select t.eq('celui du pays le voit', 'select count(*) from public.reports', '1');
 select t.ok('il le traite', $q$select public.handle_report((select id from public.reports), 'closed', 'Sans suite')$q$);
 
+-- 7 bis. Statistiques du vendeur ------------------------------------------------------
+set local role authenticated; select t.login(:'c');
+select t.deny('gonfler ses vues sans le serveur', '42501', $q$select public.record_views('{}', '{}', null)$q$);
+select t.deny('statistiques sans boutique', 'not_allowed', 'select public.my_shop_stats(7)');
+select t.ok('mise en favori', format($q$insert into public.favorites (user_id, product_id) values (%L,'00000000-0000-4000-8000-0000000000f1')$q$, :'c'));
+set local role anon;
+select t.deny('statistiques sans compte', '42501', 'select public.my_shop_stats(7)');
+set local role service_role;
+select t.ok('lot de vues', format($q$select public.record_views(array['00000000-0000-4000-8000-0000000000f1','00000000-0000-4000-8000-0000000000f1']::uuid[], array[%L]::uuid[], 'ip-1')$q$, :'sv'));
+reset role;
+update public.products set status = 'hidden' where seller_id = :'sv' and title = 'Produit 1';
+select id as hidden_product from public.products where seller_id = :'sv' and title = 'Produit 1' \gset
+set local role service_role;
+select t.ok('produit masqué : ignoré', format($q$select public.record_views(array[%L]::uuid[], '{}', 'ip-1')$q$, :'hidden_product'));
+select t.ok('200 lots de la même adresse', format($q$do $d$ begin for i in 1..200 loop perform public.record_views('{}', array[%L]::uuid[], 'ip-2'); end loop; end $d$$q$, :'sv'));
+reset role;
+select t.eq('un produit répété ne compte qu''une fois par lot', $q$select views from public.product_stats_daily where product_id = '00000000-0000-4000-8000-0000000000f1'$q$, '1');
+select t.eq('lots limités par adresse', format('select shop_views from public.seller_stats_daily where seller_id = %L and day = current_date', :'sv'), '121');
+select t.eq('rien pour un produit invisible', format('select count(*) from public.product_stats_daily where product_id = %L', :'hidden_product'), '0');
+update public.products set status = 'active' where id = :'hidden_product';
+set local role authenticated; select t.login(:'v');
+select t.eq('le vendeur lit ses totaux', $q$select concat_ws(' ', s->>'shop_views', s->>'product_views', s->>'favorites') from public.my_shop_stats(7) s$q$, '121 1 1');
+reset role;
+
 -- 8. Limite anti-aspiration des numéros
 reset role;
 do $$ declare s uuid; begin

@@ -6,6 +6,7 @@ import { Avatar, ProductCard } from "@/components/cards";
 import { Gallery } from "@/components/gallery";
 import { ProductActions } from "@/components/product-actions";
 import { ReportButton } from "@/components/report-button";
+import { TrackView } from "@/components/track-view";
 import { cardBox, chip, Crumbs, h1, h2, productGrid } from "@/components/ui";
 import { t } from "@/i18n";
 import { price, rating } from "@/lib/format";
@@ -38,6 +39,9 @@ async function Content({ params }: Pick<Props, "params">) {
         items={p.categories ? [{ href: `/recherche?categorie=${p.categories.slug}`, name: p.categories.name }] : []}
         current={p.title}
       />
+      <Suspense>
+        <TrackView kind="products" id={p.id} shopSlug={seller.slug} />
+      </Suspense>
       <div className="flex flex-wrap gap-7">
         <Gallery images={p.images} title={p.title} />
         <div className="flex min-w-0 flex-[1_1_400px] flex-col gap-4">

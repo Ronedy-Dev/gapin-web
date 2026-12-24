@@ -63,6 +63,7 @@ car leur contrôle anti-robot est différent.
 - Il faut un numéro de téléphone vérifié. Un compte ouvert par e-mail l’ajoute depuis `/vendre` ou Mon espace > Réglages (mêmes limites et anti-robot que la connexion). Un numéro déjà lié à un autre compte est refusé.
 - Tant que seule la voie `email` est active, `/vendre` annonce une ouverture prochaine.
 - **Pièces d'identité : envoi fermé en ligne** tant que les textes légaux et le test d'intrusion ne sont pas faits. Pour l'ouvrir : variable `IDENTITY_UPLOAD=on` chez l'hébergeur. En local, toujours ouvert.
+- Statistiques (7 ou 30 jours) : une fiche ou une boutique compte une vue par jour et par navigateur, jamais pour son vendeur ; les vues partent par lots vers `/api/views` (limite par adresse si `TRUSTED_IP_HEADER` est réglé, sinon limite globale). Ce sont des ordres de grandeur, pas une mesure infalsifiable.
 - Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket public `products`. Laisser `NEXT_PUBLIC_IMAGES_URL` vide.
 
 ## Équipe et droits

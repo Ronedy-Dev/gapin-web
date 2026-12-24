@@ -971,6 +971,7 @@ export type Database = {
           whatsapp_enc: string;
         }[];
       };
+      my_shop_stats: { Args: { p_days: number }; Returns: Json };
       open_identity: {
         Args: { p_seller: string };
         Returns: {
@@ -1000,6 +1001,7 @@ export type Database = {
           id: number;
         }[];
       };
+      record_views: { Args: { p_ip: string; p_products: string[]; p_shops: string[] }; Returns: undefined };
       register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       remove_push_token: { Args: { p_token: string }; Returns: undefined };
       reopen_my_account: { Args: Record<PropertyKey, never>; Returns: boolean };

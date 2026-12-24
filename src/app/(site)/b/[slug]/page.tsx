@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Avatar, CardsSkeleton, ProductCard } from "@/components/cards";
 import { FollowButton, followStyle } from "@/components/follow-button";
 import { ReportButton } from "@/components/report-button";
+import { TrackView } from "@/components/track-view";
 import { chip, Crumbs, h2, Notice, productGrid } from "@/components/ui";
 import { t } from "@/i18n";
 import { monthYear, rating } from "@/lib/format";
@@ -28,6 +29,9 @@ async function Content({ params }: Pick<Props, "params">) {
   if (!s) notFound();
   return (
     <>
+      <Suspense>
+        <TrackView kind="shops" id={s.id} shopSlug={s.slug} />
+      </Suspense>
       <Crumbs current={s.shop_name} />
       <section className="flex flex-wrap items-start gap-5 rounded-[20px] border border-brume p-[clamp(18px,3vw,28px)]">
         <Avatar name={s.shop_name} className="size-[84px] text-[28px]" />

@@ -7,6 +7,7 @@ import { CardsSkeleton, ProductCard, SellerCard } from "@/components/cards";
 import { AccountData, LanguageField, Phone } from "@/components/account";
 import { NotificationList } from "@/components/notification-list";
 import { RateButton } from "@/components/space";
+import { SwitchSpace } from "@/components/switch-space";
 import { btn, Crumbs, h1, input, label, Notice, productGrid, shopGrid, textLink } from "@/components/ui";
 import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
@@ -140,9 +141,7 @@ function ShopBanner({ shop }: { shop: Session["shop"] }) {
         <strong className="font-semibold">{t.space.shopTitle}</strong> {shop.name}
         {shop.status !== "verified" && `, ${t.space.shopHidden}`}
       </span>
-      <Link href={signInTo("seller")} className={btn.navy}>
-        {t.space.manageShop}
-      </Link>
+      <SwitchSpace to="seller" className={btn.navy} label={t.space.manageShop} />
     </div>
   );
 }

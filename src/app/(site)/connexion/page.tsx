@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { LoginPage } from "@/components/login-page";
+import { SwitchSpace } from "@/components/switch-space";
+import { btn } from "@/components/ui";
+import { t } from "@/i18n";
 import { platformStatus } from "@/lib/platform";
 import { spaceOf } from "@/lib/space";
 import { openPending, PENDING_COOKIE } from "@/server/login";
@@ -15,10 +18,17 @@ async function Form({ searchParams }: Pick<PageProps<"/connexion">, "searchParam
   const [session, status, store, query] = await Promise.all([getSession(), platformStatus(), cookies(), searchParams]);
   const space = spaceOf(query.espace);
   const pending = openPending(store.get(PENDING_COOKIE)?.value);
-  // Déjà connecté, mais pas dans l'espace demandé : il faut un nouveau code
-  const switching = !!session?.has_profile && (space ? session.space !== space : session.space === null);
+  // Déjà connecté : passer dans l'autre espace ne demande qu'un geste, sans code
+  if (session?.has_profile && space && session.space !== space && (space === "client" || session.shop))
+    return (
+      <div className="flex flex-col gap-3.5">
+        <h1 className="font-titre text-xl font-semibold">{t.header.switchTo[space]}</h1>
+        <p className="text-sm text-ardoise">{t.login.connectedAs(session.name ?? "")}</p>
+        <SwitchSpace to={space} className={`${btn.primary} w-full`} />
+      </div>
+    );
   let initial: LoginState = { step: "contact" };
-  if (session?.has_profile && !switching)
+  if (session?.has_profile)
     initial = {
       step: "done",
       name: session.name ?? "",
@@ -31,7 +41,6 @@ async function Form({ searchParams }: Pick<PageProps<"/connexion">, "searchParam
     <LoginPage
       initial={initial}
       space={space}
-      switching={switching}
       options={{
         channels: status.code_channels,
         termsVersion: status.terms_version,

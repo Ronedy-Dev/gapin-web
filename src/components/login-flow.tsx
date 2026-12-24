@@ -14,7 +14,7 @@ type Props = {
   options: Promise<LoginOptions>;
   initial?: LoginState;
   intro: string;
-  /** Espace imposé par l’endroit d’où l’on vient ; sans lui, la personne choisit. */
+  /** Espace imposé par l’endroit d’où l’on vient ; sans lui, il est déduit du compte. */
   space?: Space;
   done: (state: LoginState) => React.ReactNode;
   onStep?: (step: LoginState["step"]) => void;
@@ -74,7 +74,7 @@ export function LoginFlow({ options, initial = { step: "contact" }, intro, space
   if (!channels.length) return <p>{t.login.unavailable}</p>;
   return (
     <ContactStep {...{ state, action, pending, channels, intro, turnstileKey }}>
-      {space ? <input type="hidden" name="space" value={space} /> : <SpaceChoice chosen={state.space ?? "client"} />}
+      {space && <input type="hidden" name="space" value={space} />}
     </ContactStep>
   );
 }
@@ -145,25 +145,6 @@ export function ContactStep({
         {pending ? t.login.sending : t.login.send}
       </button>
     </form>
-  );
-}
-
-function SpaceChoice({ chosen }: { chosen: Space }) {
-  return (
-    <fieldset>
-      <legend className={`${label} mb-1.5`}>{t.login.as}</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {(["client", "seller"] as const).map((x) => (
-          <label
-            key={x}
-            className="flex h-11 items-center justify-center rounded-xl border-2 border-brume text-sm font-semibold transition-colors has-checked:border-bleu has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-orange"
-          >
-            <input type="radio" name="space" value={x} defaultChecked={x === chosen} className="sr-only" />
-            {t.login.spaces[x]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 

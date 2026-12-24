@@ -2,9 +2,11 @@
 
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
+import { signInTo, type Space } from "@/lib/space";
 import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
 import { CHANNELS } from "@/server/channels";
@@ -14,6 +16,16 @@ import { getSession } from "@/server/session";
 import { markSpace } from "@/server/space";
 import { isHuman } from "@/server/turnstile";
 import type { LoginState } from "@/components/login-state";
+
+/** Déjà connecté : changer d'espace ne redemande pas de code. Sans session, on repasse par la connexion. */
+export async function switchSpace(to: Space) {
+  const space = z.enum(["client", "seller"]).parse(to);
+  const session = await getSession();
+  if (!session?.has_profile) redirect(signInTo(space));
+  if (space === "seller" && !session.shop) redirect("/vendre");
+  await markSpace(space);
+  redirect(space === "seller" ? "/ma-boutique" : "/mon-espace");
+}
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -53,7 +65,8 @@ export async function login(prev: LoginState, form: FormData): Promise<LoginStat
   if ("error" in result) return { ...here, error: result.error };
   (await cookies()).delete(PENDING_COOKIE);
   await (await createClient()).rpc("reopen_my_account"); // revenir dans les 30 jours annule la suppression
-  await markSpace(pending.space ?? "client");
+  // Sans espace imposé, le compte décide : avec boutique, vendeur ; sans boutique, la session reste « client »
+  await markSpace(pending.space ?? "seller");
   return finish();
 }
 
@@ -67,7 +80,7 @@ async function finish(): Promise<LoginState> {
 async function send(form: FormData): Promise<LoginState> {
   const channel = z.enum(CHANNELS).safeParse(form.get("channel")).data ?? "email";
   const value = field(form, "contact").slice(0, 254);
-  const space = field(form, "space") === "seller" ? "seller" : "client";
+  const space = z.enum(["client", "seller"]).optional().catch(undefined).parse(field(form, "space"));
   const back = { step: "contact", channel, value, space } as const;
   if (!(await isHuman(field(form, "cf-turnstile-response"), await clientIp())))
     return { ...back, error: t.login.robot };

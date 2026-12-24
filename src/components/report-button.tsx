@@ -36,7 +36,8 @@ export function ReportButton({
         onClick={() => {
           if (slug && session?.shop?.slug === slug) return toast(t.errors.own_shop);
           // Un vendeur signale un avis depuis son espace ; le reste se signale côté client
-          if (!session?.has_profile || (type !== "review" && session.space !== "client")) return openLogin();
+          if (!session?.has_profile) return openLogin();
+          if (type !== "review" && session.space !== "client") return toast(t.errors.wrong_space);
           setDone(false);
           setError(undefined);
           setOpen(true);

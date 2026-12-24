@@ -15,11 +15,8 @@ const schema = z.object({
   favorites: z.array(z.string()),
   follows: z.array(z.string()),
 });
-/**
- * `space` : l'espace ouvert par la dernière authentification. Sans boutique, toujours client.
- * `null` : compte avec boutique dont l'espace n'est pas établi ; il faut se reconnecter.
- */
-export type Session = z.infer<typeof schema> & { space: Space | null };
+/** `space` : l’espace ouvert. Sans boutique, toujours client ; avec, vendeur tant que rien d’autre n’est choisi. */
+export type Session = z.infer<typeof schema> & { space: Space };
 
 /** Compte connecté, en un seul appel vérifié par la base. `null` pour un visiteur (aucun appel). */
 export const getSession = cache(async (): Promise<Session | null> => {
@@ -27,5 +24,5 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const { data, error } = await (await createClient()).rpc("my_session");
   if (error || !data) return null;
   const session = schema.parse(data);
-  return { ...session, space: session.shop ? await readSpace() : "client" };
+  return { ...session, space: session.shop ? ((await readSpace()) ?? "seller") : "client" };
 });

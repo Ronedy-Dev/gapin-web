@@ -8,7 +8,7 @@ import { errorText } from "@/i18n";
 import { COUNTRY_COOKIE } from "@/lib/country";
 import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
-import { SELLER_KINDS, type Space } from "@/lib/space";
+import { SELLER_KINDS } from "@/lib/space";
 import { getSession } from "@/server/session";
 import { openText, whatsappContext } from "@/server/fields";
 import { whatsappLink } from "@/server/phone";
@@ -127,7 +127,7 @@ export async function rate(productId: string, form: FormData): Promise<Result> {
 
 /** Ne marque que les notifications affichées dans l'espace ouvert. */
 export async function markNotificationsRead() {
-  const space: Space | null | undefined = (await getSession())?.space;
+  const space = (await getSession())?.space;
   if (!space) return;
   // La base ne laisse marquer que les siennes, et seulement la date de lecture
   const update = (await createClient())

@@ -83,7 +83,7 @@ update private.platform_settings set value = '["vendeur.essai@exemple.com"]' whe
 
 ## Espaces client et vendeur
 
-Un seul compte, deux espaces étanches. L’espace est choisi à la connexion, scellé dans un cookie chiffré lié à la session, et vérifié par le serveur (pages, actions, routes appelées par cookie). Changer d’espace demande un nouveau code. Sans ce cookie, un compte avec boutique doit se reconnecter.
+Un seul compte, deux espaces étanches. L’espace est déduit du compte à la connexion (avec boutique : vendeur ; sinon : client), scellé dans un cookie chiffré lié à la session, et vérifié par le serveur (pages, actions, routes appelées par cookie). Une fois connecté, on passe d’un espace à l’autre sans nouveau code (action serveur, jamais un lien). Sans ce cookie, un compte avec boutique est côté vendeur.
 
 `/ma-boutique/apercu` montre la boutique comme un client la voit, même avant vérification, à son seul propriétaire.
 

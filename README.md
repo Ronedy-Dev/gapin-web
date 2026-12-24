@@ -70,7 +70,9 @@ car leur contrôle anti-robot est différent.
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.
 - Accès : mot de passe, double authentification, session de 12 heures. Appeler `staff_context()` à chaque page du back-office.
 - Back-office : `/equipe`. Il a sa propre session (cookie `gapin-equipe`, envoyé sous `/equipe` seulement) et sa règle de sécurité stricte.
-- Aujourd'hui : connexion, file des boutiques à vérifier, consultation de la pièce, valider, refuser ou demander une nouvelle pièce.
+- Aujourd'hui : file des boutiques à vérifier, membres de l'équipe (`/equipe/membres`), appareils d'authentification (`/equipe/securite`).
+- Inviter un membre : le back-office affiche un lien à usage unique à lui transmettre ; il choisit son mot de passe, se connecte et
+  active la double authentification. Aucun e-mail ne part. La première connexion doit avoir lieu dans les 30 minutes.
 
 ### Créer le premier super admin (une seule fois)
 
@@ -83,11 +85,14 @@ car leur contrôle anti-robot est différent.
 3. Ouvrir `/equipe` **tout de suite** et activer la double authentification : tant qu'elle ne l'est pas, le mot de passe suffit
    pour l'activer à votre place.
 
-Téléphone d'authentification perdu (le compte redemandera une activation) :
+### Téléphone perdu
 
-```sql
-delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'adresse@exemple.com');
-```
+1. **Avant** que cela arrive : `/equipe/securite` > ajouter un second appareil.
+2. Un autre membre ayant le droit `team` : `/equipe/membres` > Gérer > **Réinitialiser l'accès**, puis vous transmettre le lien.
+3. En dernier recours (seul super admin, un seul appareil), dans Supabase > SQL Editor, puis se reconnecter aussitôt :
+   ```sql
+   delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'adresse@exemple.com');
+   ```
 
 ## API serveur
 

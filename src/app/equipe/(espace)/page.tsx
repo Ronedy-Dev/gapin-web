@@ -42,9 +42,7 @@ export default async function Page() {
                   {staff.countries.find((c) => c.code === s.country_code)?.name} · {s.markets?.name ?? t.noMarket}
                 </p>
                 <p className="text-sm text-ardoise">{t.since(day(s.updated_at))}</p>
-                {isLate(s.updated_at) && (
-                  <p className={`${chip} self-start bg-alerte text-white`}>{t.late}</p>
-                )}
+                {isLate(s.updated_at) && <p className={`${chip} self-start bg-alerte text-white`}>{t.late}</p>}
               </div>
               <Link href={`/equipe/boutiques/${s.id}`} prefetch={false} className={btn.navy}>
                 {t.open}

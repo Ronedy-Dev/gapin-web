@@ -841,6 +841,7 @@ export type Database = {
       };
       begin_code: { Args: { p_channel: string; p_ip: string; p_target: string }; Returns: undefined };
       begin_verify: { Args: { p_ip: string; p_target: string }; Returns: boolean };
+      cancel_invite: { Args: { p_user: string }; Returns: undefined };
       change_shop_identity: {
         Args: { p_market: string; p_name: string; p_user: string; p_whatsapp: string; p_whatsapp_hmac: string };
         Returns: string;
@@ -877,6 +878,10 @@ export type Database = {
       create_review: { Args: { p_comment?: string; p_product: string; p_rating: number }; Returns: string };
       dashboard: { Args: { p_country: string; p_days: number }; Returns: Json };
       decide_seller: { Args: { p_decision: string; p_reason?: string; p_seller: string }; Returns: undefined };
+      decide_seller_seen: {
+        Args: { p_decision: string; p_reason: string; p_seen: string; p_seller: string };
+        Returns: undefined;
+      };
       delete_role: { Args: { p_id: string }; Returns: undefined };
       delete_seller: { Args: { p_confirm_name: string; p_reason: string; p_seller: string }; Returns: undefined };
       end_featured: { Args: { p_id: string }; Returns: undefined };
@@ -924,6 +929,7 @@ export type Database = {
           user_id: string;
         }[];
       };
+      log_my_device: { Args: { p_added: boolean }; Returns: undefined };
       log_search: {
         Args: { p_country: string; p_ip_hash: string; p_query: string; p_results: number };
         Returns: undefined;
@@ -997,6 +1003,7 @@ export type Database = {
       remove_push_token: { Args: { p_token: string }; Returns: undefined };
       reopen_my_account: { Args: Record<PropertyKey, never>; Returns: boolean };
       reply_review: { Args: { p_reply: string; p_review: string }; Returns: undefined };
+      reset_staff_access: { Args: { p_user: string }; Returns: undefined };
       save_category: {
         Args: { p_active: boolean; p_id: string; p_name: string; p_position: number; p_slug: string };
         Returns: string;

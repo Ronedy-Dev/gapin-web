@@ -34,6 +34,7 @@ export const staffContextSchema = z.discriminatedUnion("state", [
     state: z.literal("ok"),
     name: z.string(),
     role: z.string(),
+    is_super: z.boolean(),
     permissions: z.array(z.string()),
     countries: z.array(z.object({ code: z.string(), name: z.string() })),
   }),

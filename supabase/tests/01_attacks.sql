@@ -193,6 +193,34 @@ select t.eq('session du back-office finie après 12 h', 'select public.staff_con
 select t.deny('et ses droits avec elle', 'not_allowed', 'select public.get_settings()');
 reset role; update auth.sessions set created_at = now() where user_id = :'sa';
 
+-- Accès de secours : mêmes limites que pour changer un rôle
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+  values (gen_random_uuid(), :'new', 'totp', 'verified', now(), now());
+set local role authenticated; select t.staff(:'mod');
+select t.deny('réinitialiser un accès sans le droit', 'not_allowed', format('select public.reset_staff_access(%L)', :'new'));
+select t.staff(:'hr');
+select t.deny('réinitialiser son propre accès', 'own_account', format('select public.reset_staff_access(%L)', :'hr'));
+select t.deny('réinitialiser le super admin', 'not_allowed', format('select public.reset_staff_access(%L)', :'sa'));
+select t.deny('réinitialiser un rôle plus fort', 'not_allowed', format('select public.reset_staff_access(%L)', :'mod'));
+select t.deny('annuler un membre déjà actif', 'bad_status', format('select public.cancel_invite(%L)', :'new'));
+select t.ok('réinitialiser un membre de son pays', format('select public.reset_staff_access(%L)', :'new'));
+reset role;
+select t.eq('appareils et sessions effacés', format('select (select count(*) from auth.mfa_factors where user_id = %L) + (select count(*) from auth.sessions where user_id = %L)', :'new', :'new'), '0');
+\set guest '00000000-0000-4000-8000-000000000099'
+insert into auth.users (id, email, created_at) values (:'guest', 'invite@gapin.test', now());
+set local role authenticated; select t.staff(:'hr');
+select t.ok('invitation à annuler', format('select public.invite_staff(%L, ''Invité'', ''20000000-0000-4000-8000-000000000002'', ''{GA}'', ''fr'')', :'guest'));
+select t.ok('invitation annulée', format('select public.cancel_invite(%L)', :'guest'));
+select t.ok('appareil ajouté, journalisé', 'select public.log_my_device(true)');
+select t.login(:'v');
+select t.deny('client : journal des appareils', 'not_allowed', 'select public.log_my_device(true)');
+select t.deny('client : réinitialiser un accès', 'not_allowed', format('select public.reset_staff_access(%L)', :'hr'));
+select t.deny('client : décider', 'not_allowed', format('select public.decide_seller_seen(%L, ''approved'', null, now())', :'sv'));
+select t.staff(:'mod');
+select t.deny('décision sur une version dépassée', 'changed', format('select public.decide_seller_seen(%L, ''resubmit'', ''essai'', now() - interval ''1 day'')', :'sv'));
+reset role;
+select t.eq('invitation annulée : compte disparu', format('select count(*) from auth.users where id = %L', :'guest'), '0');
+
 -- 5. Produits --------------------------------------------------------------------
 set local role authenticated; select t.login(:'v');
 select t.ok('vendeur ajoute un produit', format($q$insert into public.products (id,seller_id,category_id,title,price) values ('00000000-0000-4000-8000-0000000000f1',%L,%L,'Basket blanche',15000)$q$, :'sv', :'cat'));

@@ -52,6 +52,8 @@
       "template": {
         "magic_link": { "subject": "Votre code Gapin", "content_path": "./supabase/templates/code.html" },
         "confirmation": { "subject": "Votre code Gapin", "content_path": "./supabase/templates/code.html" },
+        // « Mot de passe oublié ? » de l'équipe (les clients n'ont pas de mot de passe)
+        "recovery": { "subject": "Mot de passe Gapin", "content_path": "./supabase/templates/recovery.html" },
       },
     },
     // Aucun numéro à code fixe : sur un vrai numéro, il ouvrirait le compte de son propriétaire.

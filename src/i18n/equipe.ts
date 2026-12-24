@@ -15,6 +15,25 @@ export const equipe = {
     mismatch: "Les deux mots de passe sont différents.",
     ready: "Mot de passe enregistré. Connectez-vous pour activer la double authentification.",
   },
+  forgot: {
+    link: "Mot de passe oublié ?",
+    title: "Mot de passe oublié",
+    intro: "Il vous faudra l’e-mail de votre compte d’équipe et votre application d’authentification.",
+    send: "Recevoir un code par e-mail",
+    sent: (email: string) =>
+      `Si ${email} est un compte d’équipe, un code à 6 chiffres vient de partir. Il vaut 10 minutes.`,
+    emailCode: "Code reçu par e-mail",
+    next: "Continuer",
+    appCode: "Code de votre application d’authentification",
+    save: "Changer le mot de passe",
+    back: "Retour à la connexion",
+    badEmail: "Adresse e-mail incorrecte.",
+    badCode: "Code faux ou expiré.",
+    notEligible:
+      "Ce compte ne peut pas être récupéré ainsi. Demandez à un membre de l’équipe de réinitialiser votre accès.",
+    expired: "La demande a expiré. Recommencez.",
+    ready: "Mot de passe changé. Vos autres sessions sont fermées : connectez-vous.",
+  },
   devices: {
     title: "Mes appareils d’authentification",
     intro:

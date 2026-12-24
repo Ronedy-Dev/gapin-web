@@ -3,13 +3,10 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { equipe as t } from "@/i18n/equipe";
-import { publicEnv } from "@/lib/env";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
-import { hashOf } from "@/server/fields";
-import { authClient, clientIp, hashIp } from "@/server/login";
-import { requireStaff, staffContextSchema, teamClient } from "@/server/staff";
+import { authClient, clientIp } from "@/server/login";
+import { requireStaff, teamClient } from "@/server/staff";
 import { adminClient } from "@/server/supabase-admin";
+import { allowTry, attempts, stateOf } from "@/server/team-login";
 import { isHuman } from "@/server/turnstile";
 import type { TeamLogin } from "@/components/equipe/login-form";
 
@@ -18,14 +15,6 @@ const field = (form: FormData, name: string) => String(form.get(name) ?? "").tri
 /** Fonction absente : la migration n'a pas encore été appliquée. */
 const NOT_MIGRATED = "PGRST202";
 
-/** Même compteur que les codes de connexion : 8 essais par quart d'heure et par compte, 40 par adresse IP. */
-const attempts = (key: string) => hashOf("email", `equipe:${key}`).toString("hex");
-async function allowTry(key: string): Promise<boolean> {
-  const ip = await clientIp();
-  const { data, error } = await adminClient().rpc("begin_verify", { p_target: attempts(key), p_ip: hashIp(ip)! });
-  return !error && data === true;
-}
-
 export async function teamLogin(prev: TeamLogin, form: FormData): Promise<TeamLogin> {
   const intent = field(form, "intent");
   if (intent === "restart") {
@@ -33,16 +22,6 @@ export async function teamLogin(prev: TeamLogin, form: FormData): Promise<TeamLo
     return { step: "password" };
   }
   return intent === "verify" ? verify(prev, form) : password(form);
-}
-
-/** État du membre pour un jeton donné, avant de garder la moindre session. */
-async function stateOf(token: string) {
-  const { url, publishableKey } = publicEnv();
-  const asMember = createClient<Database>(url, publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  return staffContextSchema.safeParse((await asMember.rpc("staff_context")).data).data?.state;
 }
 
 async function password(form: FormData): Promise<TeamLogin> {

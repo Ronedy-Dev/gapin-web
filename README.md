@@ -86,6 +86,14 @@ car leur contrôle anti-robot est différent.
 3. Ouvrir `/equipe` **tout de suite** et activer la double authentification : tant qu'elle ne l'est pas, le mot de passe suffit
    pour l'activer à votre place.
 
+### Mot de passe oublié
+
+`/equipe/connexion` > « Mot de passe oublié ? » : code reçu par e-mail, puis code de l'application, puis nouveau mot de passe.
+Ni l'un ni l'autre ne suffit seul. Les autres sessions sont fermées et le changement est au journal (migration 8).
+
+En ligne, une fois : Supabase > Authentication > Emails > Templates > **Reset password**, objet `Mot de passe Gapin`,
+contenu de `supabase/templates/recovery.html` (sans ce réglage, l'e-mail ne contient pas de code).
+
 ### Téléphone perdu
 
 1. **Avant** que cela arrive : `/equipe/securite` > ajouter un second appareil.

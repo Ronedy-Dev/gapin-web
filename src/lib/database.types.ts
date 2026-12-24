@@ -930,6 +930,7 @@ export type Database = {
         }[];
       };
       log_my_device: { Args: { p_added: boolean }; Returns: undefined };
+      log_my_password_reset: { Args: Record<PropertyKey, never>; Returns: undefined };
       log_search: {
         Args: { p_country: string; p_ip_hash: string; p_query: string; p_results: number };
         Returns: undefined;

@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { teamLogin } from "@/app/actions/equipe";
 import { equipe } from "@/i18n/equipe";
 import { TurnstileWidget } from "../turnstile-widget";
-import { Alert, btn, input, label, quiet } from "../ui";
+import { Alert, btn, input, label, quiet, textLink } from "../ui";
 
 export type TeamLogin =
   | { step: "password"; email?: string; error?: string }
@@ -75,6 +76,11 @@ export function TeamLoginForm({ turnstileKey }: { turnstileKey?: string }) {
           {state.step === "password" ? t.next : t.verify}
         </button>
       </form>
+      {state.step === "password" && (
+        <Link href="/equipe/mot-de-passe" prefetch={false} className={`self-center text-sm ${textLink}`}>
+          {equipe.forgot.link}
+        </Link>
+      )}
       {state.step !== "password" && (
         <form action={action} className="self-center">
           <input type="hidden" name="intent" value="restart" />

@@ -557,6 +557,12 @@ async function join(who, email, password) {
   const done = await who.submit("/equipe/connexion", 'name="factorId"', { intent: "verify", code: totp(secret) });
   return { secret, step, done };
 }
+/** Connexion complète d'un membre qui a déjà son appareil. */
+async function join2(who, email, password, secret) {
+  await who.get("/equipe/connexion");
+  await who.submit("/equipe/connexion", 'name="password"', { intent: "password", email, password });
+  return who.submit("/equipe/connexion", 'name="factorId"', { intent: "verify", code: totp(secret) });
+}
 let joined = await join(her, nadia, first);
 check(
   "nouveau membre : double authentification activée",
@@ -602,8 +608,89 @@ const next = `Nadia-${randomBytes(12).toString("hex")}`;
 await choose2(recovery, next);
 joined = await join(browser(new Map()), nadia, next);
 check("retour avec un nouveau téléphone", joined.done?.location?.endsWith("/equipe"), joined.step.alert);
+// --- Équipe : mot de passe oublié (code par e-mail puis code de l'application) ----------------------
+const mailTo = async (to) => {
+  for (let i = 0; i < 20; i++) {
+    const found = await (await fetch(`${MAIL}/api/v1/search?query=to:${to}`)).json();
+    if (found.messages?.length) {
+      const m = await (await fetch(`${MAIL}/api/v1/message/${found.messages[0].ID}`)).json();
+      return { subject: m.Subject, code: m.HTML.match(/\b\d{6}\b/)?.[0] };
+    }
+    await pause(250);
+  }
+  return {};
+};
+const other6 = (c) => String((Number(c) + 1) % 1e6).padStart(6, "0");
+const open = browser(new Map());
+await join2(open, nadia, next, joined.secret);
+const lost = browser(new Map());
+const forgot = (fields) => lost.submit("/equipe/mot-de-passe", 'name="intent"', fields);
+page = await lost.get("/equipe/connexion");
+check("lien « mot de passe oublié » sur la connexion", page.html.includes("/equipe/mot-de-passe"));
+await lost.get("/equipe/mot-de-passe");
+page = await forgot({ intent: "send", email: `personne-${run}@gapin.test` });
+const unknown = page.text.includes("un code à 6 chiffres vient de partir");
+await lost.get("/equipe/mot-de-passe");
+page = await forgot({ intent: "send", email: nadia });
+check(
+  "même réponse que l'adresse existe ou non",
+  unknown && page.text.includes("un code à 6 chiffres vient de partir"),
+  page.alert,
+);
+const received = await mailTo(nadia);
+check("code reçu par e-mail, en français", received.subject === "Mot de passe Gapin" && !!received.code);
+page = await forgot({ intent: "code", code: other6(received.code) });
+check("faux code e-mail refusé", page.alert.includes("faux"), page.alert);
+page = await forgot({ intent: "code", code: received.code });
+check("code e-mail accepté : nouveau mot de passe demandé", page.html.includes('name="confirm"'), page.alert);
+page = await browser(new Map(lost.jar)).get("/equipe");
+check("le code e-mail seul n'ouvre pas le back-office", !page.text.includes("Nadia"));
+const fresh = `Nadia-${randomBytes(12).toString("hex")}`;
+const save = (code) => forgot({ intent: "save", password: fresh, confirm: fresh, code });
+page = await save(other6(totp(joined.secret)));
+check("sans le bon code de l'application : rien ne change", page.alert.includes("Code faux"), page.alert);
+page = await save(totp(joined.secret));
+check("mot de passe changé", page.location?.includes("pret=2"), `${page.status} ${page.alert}`);
+page = await open.get("/equipe");
+check("les autres sessions sont fermées", !page.text.includes("Nadia"));
+const oldOne = browser(new Map());
+await oldOne.get("/equipe/connexion");
+page = await oldOne.submit("/equipe/connexion", 'name="password"', {
+  intent: "password",
+  email: nadia,
+  password: next,
+});
+check("ancien mot de passe refusé après changement", page.alert.includes("Connexion refusée"), page.alert);
+page = await join2(browser(new Map()), nadia, fresh, joined.secret);
+check("connexion avec le nouveau mot de passe", page.location?.endsWith("/equipe"), page.alert);
+check(
+  "changement de mot de passe au journal",
+  sql(`select count(*) from private.audit_logs where action='staff.password_reset' and actor_id='${herId}'`) === "1",
+);
+const stranger = browser(new Map());
+const forgot3 = (fields) => stranger.submit("/equipe/mot-de-passe", 'name="intent"', fields);
+await stranger.get("/equipe/mot-de-passe");
+await forgot3({ intent: "send", email: outsider.email });
+page = await forgot3({ intent: "code", code: (await mailTo(outsider.email)).code });
+check("compte non membre : pas de changement", page.alert.includes("ne peut pas être récupéré"), page.alert);
+
+// Sans passer par le site : l'API publique ne doit pas permettre de prendre un compte avec le seul e-mail
+const thief = client();
+await thief.auth.resetPasswordForEmail(mod.email);
+const stolen = await thief.auth.verifyOtp({
+  type: "recovery",
+  email: mod.email,
+  token: (await mailTo(mod.email)).code,
+});
+check("session de récupération obtenue", !stolen.error, stolen.error?.message);
+const takeover = await thief.auth.updateUser({ password: `Voleur-${randomBytes(12).toString("hex")}` });
+check("e-mail seul : mot de passe inchangeable", !!takeover.error, "mot de passe changé");
+check("e-mail seul : pas de nouvel appareil", !!(await thief.auth.mfa.enroll({ factorType: "totp" })).error);
+const devices = (await thief.auth.mfa.listFactors()).data?.totp ?? [];
+check("e-mail seul : appareil non retirable", !!(await thief.auth.mfa.unenroll({ factorId: devices[0]?.id })).error);
+check("e-mail seul : back-office fermé", (await thief.rpc("staff_context")).data?.state === "password_required");
 page = await act2({ intent: "save", role, countries: "GA", status: "suspended" });
-page = await join(browser(new Map()), nadia, next);
+page = await join(browser(new Map()), nadia, fresh);
 check("membre suspendu refusé", page.step.alert.includes("Connexion refusée"), page.step.alert);
 
 await desk.get("/equipe/membres");

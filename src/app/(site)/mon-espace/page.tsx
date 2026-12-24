@@ -118,18 +118,15 @@ function ShopBanner({ shop }: { shop: Session["shop"] }) {
         </Link>
       </div>
     );
-  const visible = shop.status === "verified";
   return (
     <div className={`${box} bg-menthe`}>
       <span>
         <strong className="font-semibold">{t.space.shopTitle}</strong> {shop.name}
-        {!visible && `, ${t.space.shopHidden}`}
+        {shop.status !== "verified" && `, ${t.space.shopHidden}`}
       </span>
-      {visible && (
-        <Link href={`/b/${shop.slug}`} className={btn.navy}>
-          {t.space.shop}
-        </Link>
-      )}
+      <Link href="/ma-boutique" className={btn.navy}>
+        {t.space.manageShop}
+      </Link>
     </div>
   );
 }

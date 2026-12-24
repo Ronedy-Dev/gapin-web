@@ -57,6 +57,13 @@ car leur contrôle anti-robot est différent.
   `create_review`, `create_report`, `export_my_data`, `close_my_account`.
 - Sans `NEXT_PUBLIC_IMAGES_URL`, les produits montrent le visuel d'attente des maquettes.
 
+## Espace vendeur
+
+- Adresses : `/vendre` (ouvrir sa boutique), `/ma-boutique` (tableau de bord), `/ma-boutique/verification`, `/ma-boutique/profil`, `/ma-boutique/produits`.
+- Il faut un compte ouvert avec un numéro de téléphone. Tant que seule la voie `email` est active, `/vendre` annonce une ouverture prochaine.
+- **Pièces d'identité : envoi fermé en ligne** tant que les textes légaux et le test d'intrusion ne sont pas faits. Pour l'ouvrir : variable `IDENTITY_UPLOAD=on` chez l'hébergeur. En local, toujours ouvert.
+- Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket public `products`. Laisser `NEXT_PUBLIC_IMAGES_URL` vide.
+
 ## Équipe et droits
 
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.

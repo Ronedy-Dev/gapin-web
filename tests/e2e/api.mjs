@@ -877,6 +877,32 @@ done = await site.act("rate", [product, review]);
 check("avis publié", done.value?.ok === true, done.reply.slice(0, 300));
 page = await site.get("/mon-espace?rubrique=avis");
 check("avis dans Mon espace", page.text.includes("5 sur 5") && page.text.includes("Conforme"));
+page = await sellerWeb.get("/ma-boutique/avis");
+check("le vendeur voit l'avis", page.text.includes("Conforme"), page.text.slice(0, 200));
+const reviewId = sql(`select id from public.reviews where product_id = '${product}'`);
+const answer = new FormData();
+answer.set("reply", `Merci ${run}`);
+done = await site.act("replyReview", [reviewId, answer]);
+check("un client ne répond pas à la place du vendeur", !!done.value?.error, done.reply.slice(0, 300));
+done = await sellerWeb.act("replyReview", [reviewId, answer]);
+check("réponse du vendeur publiée", done.value?.ok === true, done.reply.slice(0, 300));
+done = await sellerWeb.act("replyReview", [reviewId, answer]);
+check("seconde réponse refusée", !!done.value?.error, done.reply.slice(0, 300));
+done = await sellerWeb.act("report", [
+  "review",
+  reviewId,
+  (() => {
+    const form = new FormData();
+    form.set("reason", sql("select min(id) from public.report_reasons"));
+    return form;
+  })(),
+]);
+check("avis abusif signalé par le vendeur", done.value?.ok === true, done.reply.slice(0, 300));
+page = await sellerWeb.get("/mon-espace?rubrique=notifications");
+check("notification du nouvel avis", page.text.includes("Nouvel avis") && page.html.includes("/ma-boutique/avis"));
+done = await sellerWeb.act("markNotificationsRead", []);
+page = await sellerWeb.get("/mon-espace?rubrique=notifications");
+check("notifications marquées comme lues", !page.text.includes("Nouveau ·"));
 const complaint = new FormData();
 complaint.set("reason", sql("select min(id) from public.report_reasons"));
 done = await site.act("report", ["seller", S, complaint]);

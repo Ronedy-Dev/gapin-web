@@ -11,6 +11,7 @@ type Tab = keyof typeof t.seller.tabs;
 const TABS: Record<Tab, string> = {
   home: "/ma-boutique",
   products: "/ma-boutique/produits",
+  reviews: "/ma-boutique/avis",
   profile: "/ma-boutique/profil",
 };
 

@@ -227,10 +227,14 @@ export const fr = {
       suivis: "Vendeurs suivis",
       contacts: "Contacts",
       avis: "Mes avis",
+      notifications: "Notifications",
       reglages: "Réglages",
     },
     tabsLabel: "Rubriques",
     discover: "Découvrir les produits",
+    noNotifications: "Aucune notification pour l’instant.",
+    unread: "Nouveau",
+    open: "Voir",
     noFavorites: "Aucun favori pour l’instant. Touchez le cœur sur un produit pour le retrouver ici.",
     noFollows:
       "Vous ne suivez aucun vendeur. Touchez « Suivre » dans une boutique pour être prévenu de ses nouveautés.",
@@ -284,7 +288,7 @@ export const fr = {
   },
   seller: {
     title: "Ma boutique",
-    tabs: { home: "Tableau de bord", products: "Mes produits", profile: "Profil" },
+    tabs: { home: "Tableau de bord", products: "Mes produits", reviews: "Avis", profile: "Profil" },
     statuses: {
       draft: {
         label: "À vérifier",
@@ -326,6 +330,18 @@ export const fr = {
       failed: "Position introuvable. Activez la localisation et réessayez, de préférence dehors.",
       locate: "Utiliser ma position actuelle",
       clear: "Effacer la position",
+    },
+    reviews: {
+      none: "Aucun avis pour l’instant. Un client peut noter un produit 24 h après vous avoir contacté.",
+      average: (value: string, count: number) => `★ ${value} sur 5 · ${count} avis`,
+      gone: "Produit retiré",
+      reply: "Votre réponse",
+      yours: "Votre réponse",
+      once: "Publique, et définitive : une seule réponse par avis.",
+      send: "Publier ma réponse",
+      sent: "Réponse publiée.",
+      report: "Signaler un avis abusif",
+      about: (title: string) => `Avis sur : ${title}`,
     },
     byProduct: "Par produit",
     byProductNone: "Ajoutez un produit pour suivre ses vues.",

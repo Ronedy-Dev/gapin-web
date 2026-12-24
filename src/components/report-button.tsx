@@ -14,7 +14,7 @@ export function ReportButton({
   text,
   reasons,
 }: {
-  type: "product" | "seller";
+  type: "product" | "seller" | "review";
   target: string;
   about: string;
   text: string;

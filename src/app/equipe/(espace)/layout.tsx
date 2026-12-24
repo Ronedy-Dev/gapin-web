@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { teamLogout } from "@/app/actions/equipe";
-import { quiet } from "@/components/ui";
+import { quiet, textLink } from "@/components/ui";
 import { equipe } from "@/i18n/equipe";
 import { requireStaff } from "@/server/staff";
 
@@ -22,6 +22,19 @@ export default async function Layout({ children }: LayoutProps<"/equipe">) {
             </form>
           </div>
         </div>
+        <nav className="mx-auto flex max-w-[1100px] gap-5 px-5 pb-2 text-sm font-semibold">
+          <Link href="/equipe" prefetch={false} className={textLink}>
+            {equipe.nav.queue}
+          </Link>
+          {staff.permissions.includes("team") && (
+            <Link href="/equipe/membres" prefetch={false} className={textLink}>
+              {equipe.nav.members}
+            </Link>
+          )}
+          <Link href="/equipe/securite" prefetch={false} className={textLink}>
+            {equipe.nav.security}
+          </Link>
+        </nav>
       </header>
       <main className="mx-auto w-full max-w-[1100px] flex-1 px-5 py-6">{children}</main>
     </>

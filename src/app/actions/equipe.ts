@@ -15,6 +15,9 @@ import type { TeamLogin } from "@/components/equipe/login-form";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
+/** Fonction absente : la migration n'a pas encore été appliquée. */
+const NOT_MIGRATED = "PGRST202";
+
 /** Même compteur que les codes de connexion : 8 essais par quart d'heure et par compte, 40 par adresse IP. */
 const attempts = (key: string) => hashOf("email", `equipe:${key}`).toString("hex");
 async function allowTry(key: string): Promise<boolean> {
@@ -32,6 +35,16 @@ export async function teamLogin(prev: TeamLogin, form: FormData): Promise<TeamLo
   return intent === "verify" ? verify(prev, form) : password(form);
 }
 
+/** État du membre pour un jeton donné, avant de garder la moindre session. */
+async function stateOf(token: string) {
+  const { url, publishableKey } = publicEnv();
+  const asMember = createClient<Database>(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  return staffContextSchema.safeParse((await asMember.rpc("staff_context")).data).data?.state;
+}
+
 async function password(form: FormData): Promise<TeamLogin> {
   const email = field(form, "email").toLowerCase().slice(0, 254);
   const secret = String(form.get("password") ?? "").slice(0, 200);
@@ -43,13 +56,7 @@ async function password(form: FormData): Promise<TeamLogin> {
   // La demande part de notre serveur, après nos contrôles. Une seule réponse pour tous les refus.
   const { data, error } = await authClient(await clientIp()).auth.signInWithPassword({ email, password: secret });
   if (error || !data.session) return back(t.login.refused);
-  const { url, publishableKey } = publicEnv();
-  const asMember = createClient<Database>(url, publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${data.session.access_token}` } },
-  });
-  const context = staffContextSchema.safeParse((await asMember.rpc("staff_context")).data);
-  if (!context.success || !["mfa_required", "ok"].includes(context.data.state)) {
+  if (!["mfa_required", "ok"].includes((await stateOf(data.session.access_token)) ?? "")) {
     await adminClient().auth.admin.signOut(data.session.access_token, "local");
     return back(t.login.refused);
   }
@@ -81,8 +88,14 @@ async function verify(prev: TeamLogin, form: FormData): Promise<TeamLogin> {
   const code = field(form, "code").replace(/\s/g, "");
   if (!/^\d{6}$/.test(code)) return { ...here, error: t.login.badCode };
   if (!(await allowTry(`totp:${data.user.id}`))) return { ...here, error: t.login.tooMany };
-  const result = await supabase.auth.mfa.challengeAndVerify({ factorId: factorId.data, code });
-  if (result.error) return { ...here, error: t.login.badCode };
+  // Plusieurs appareils : chacun a son secret, le code est essayé sur chacun
+  const factors = prev.step === "enroll" ? [] : ((await supabase.auth.mfa.listFactors()).data?.totp ?? []);
+  let accepted = false;
+  for (const id of factors.length ? factors.map((f) => f.id) : [factorId.data]) {
+    accepted = !(await supabase.auth.mfa.challengeAndVerify({ factorId: id, code })).error;
+    if (accepted) break;
+  }
+  if (!accepted) return { ...here, error: t.login.badCode };
   await adminClient().rpc("verify_ok", { p_target: attempts(`totp:${data.user.id}`) });
   redirect("/equipe");
 }
@@ -112,15 +125,41 @@ export async function decide(_prev: Decided, form: FormData): Promise<Decided> {
   const { seller, seen, reason } = input.data;
   if (input.data.decision === "approved" && form.get("compared") !== "on") return { error: t.decision.needCheck };
 
-  // Le vendeur a pu envoyer une autre pièce pendant l'examen : on ne valide jamais ce qui n'a pas été vu
-  const current = await supabase.from("sellers").select("updated_at").eq("id", seller).maybeSingle();
-  if (current.data?.updated_at !== seen) return { error: t.decision.changed };
-
-  const { error } = await supabase.rpc("decide_seller", {
-    p_seller: seller,
-    p_decision: input.data.decision,
-    p_reason: reason || undefined,
-  });
+  // Le vendeur a pu envoyer une autre pièce pendant l'examen : la base ne valide jamais ce qui n'a pas été vu
+  const choice = { p_seller: seller, p_decision: input.data.decision, p_reason: reason };
+  let { error } = await supabase.rpc("decide_seller_seen", { ...choice, p_seen: seen });
+  if (error?.code === NOT_MIGRATED) {
+    // Base pas encore mise à jour : le même contrôle, fait par le site
+    const current = await supabase.from("sellers").select("updated_at").eq("id", seller).maybeSingle();
+    if (current.data?.updated_at !== seen) return { error: t.decision.changed };
+    ({ error } = await supabase.rpc("decide_seller", choice));
+  }
+  if (error?.message === "changed") return { error: t.decision.changed };
   if (error) return { error: t.decision.errors[error.message] ?? t.decision.failed };
   redirect("/equipe");
+}
+
+export type Accepted = { error?: string };
+
+/** Lien d'invitation ou de réinitialisation : le membre choisit son mot de passe, puis se connecte normalement. */
+export async function acceptLink(_prev: Accepted, form: FormData): Promise<Accepted> {
+  const link = /^(invite|recovery)\.([A-Za-z0-9_-]{20,200})$/.exec(field(form, "link"));
+  if (!link) return { error: t.invitation.invalid };
+  const password = String(form.get("password") ?? "");
+  // Vérifié AVANT d'utiliser le lien, qui ne sert qu'une fois
+  if (password.length < 12 || password.length > 72) return { error: t.invitation.short };
+  if (password !== form.get("confirm")) return { error: t.invitation.mismatch };
+  const [, type, token_hash] = link;
+  const { data, error } = await authClient(await clientIp()).auth.verifyOtp({
+    type: type as "invite" | "recovery",
+    token_hash: token_hash!,
+  });
+  if (error || !data.session) return { error: t.invitation.invalid };
+  const state = await stateOf(data.session.access_token);
+  const done =
+    state === "password_required" &&
+    !(await adminClient().auth.admin.updateUserById(data.session.user.id, { password })).error;
+  await adminClient().auth.admin.signOut(data.session.access_token, "local");
+  if (!done) return { error: t.invitation.invalid };
+  redirect("/equipe/connexion?pret=1");
 }

@@ -42,6 +42,7 @@ const DB_ERRORS: Record<string, number> = {
   id_type_refused: 400,
   expired_document: 400,
   channel_unavailable: 400,
+  changed: 409,
 };
 
 /** Traduit une erreur PostgreSQL en réponse, sans jamais divulguer de détail interne. */

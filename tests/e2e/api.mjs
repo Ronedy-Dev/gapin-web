@@ -468,6 +468,99 @@ check(
   sql(`select status from public.sellers where id='${id}'`) === "verified",
   `${page.status} ${page.alert}`,
 );
+
+// --- Équipe : invitation, second appareil, accès de secours ----------------------------------------
+const linkOf = (p) => p.html.match(/#((?:invite|recovery)\.[A-Za-z0-9_-]+)/)?.[1];
+const secretOf = (p) => p.html.match(/<code[^>]*>([A-Z2-7]{16,})<\/code>/)?.[1];
+const role = sql(`select id from private.roles where name='Modérateur'`);
+const nadia = `equipe-${run}@gapin.test`;
+await desk.get("/equipe/membres");
+const invite = () =>
+  desk.submit("/equipe/membres", 'name="email"', { name: "Nadia", email: nadia, role, countries: "GA" });
+page = await invite();
+const invitationLink = linkOf(page);
+check("invitation : lien affiché une fois", !!invitationLink, page.alert);
+await desk.get("/equipe/membres");
+page = await invite();
+check("adresse déjà invitée refusée", page.alert.includes("déjà un compte"), page.alert);
+
+const her = browser(new Map());
+const choose2 = async (link, password, confirm = password) => {
+  await her.get("/equipe/invitation");
+  return her.submit("/equipe/invitation", 'name="link"', { link, password, confirm });
+};
+const first = `Nadia-${randomBytes(12).toString("hex")}`;
+page = await choose2(invitationLink, "court");
+check("mot de passe trop court refusé, lien intact", page.alert.includes("12"), page.alert);
+page = await choose2(invitationLink, first);
+check("mot de passe choisi", page.location?.includes("/equipe/connexion"), `${page.status} ${page.alert}`);
+page = await choose2(invitationLink, first);
+check("le lien ne sert qu'une fois", page.alert.includes("plus valable"), page.alert);
+
+async function join(who, email, password) {
+  await who.get("/equipe/connexion");
+  const step = await who.submit("/equipe/connexion", 'name="password"', { intent: "password", email, password });
+  const secret = secretOf(step);
+  if (!secret) return { secret, step };
+  const done = await who.submit("/equipe/connexion", 'name="factorId"', { intent: "verify", code: totp(secret) });
+  return { secret, step, done };
+}
+let joined = await join(her, nadia, first);
+check(
+  "nouveau membre : double authentification activée",
+  joined.done?.location?.endsWith("/equipe"),
+  joined.step.alert,
+);
+page = await her.get("/equipe/membres");
+check("modérateur : pas d'accès aux membres", !page.text.includes(nadia));
+
+await her.get("/equipe/securite");
+page = await her.submit("/equipe/securite", 'value="add"', { intent: "add", name: "Tablette" });
+const second = secretOf(page);
+check("second appareil : code à scanner", !!second, page.alert);
+page = await her.submit("/equipe/securite", 'value="confirm"', { intent: "confirm", code: totp(second) });
+page = await her.get("/equipe/securite");
+check("deux appareils enregistrés", page.text.includes("Tablette") && page.text.includes("Premier appareil"));
+const again = browser(new Map());
+await again.get("/equipe/connexion");
+await again.submit("/equipe/connexion", 'name="password"', { intent: "password", email: nadia, password: first });
+page = await again.submit("/equipe/connexion", 'name="factorId"', { intent: "verify", code: totp(second) });
+check("connexion avec le second appareil", page.location?.endsWith("/equipe"), `${page.status} ${page.alert}`);
+
+const herId = sql(`select id from auth.users where email='${nadia}'`);
+const act2 = async (fields) => {
+  await desk.get("/equipe/membres");
+  return desk.submit("/equipe/membres", `value="${herId}"`, fields);
+};
+page = await act2({ intent: "reset" });
+check("réinitialisation sans confirmation refusée", page.alert.includes("Je confirme"), page.alert);
+page = await act2({ intent: "reset", confirmed: "on" });
+const recovery = linkOf(page);
+check("accès réinitialisé : nouveau lien", !!recovery, page.alert);
+page = await again.get("/equipe");
+check("ses sessions sont fermées", !page.text.includes("Nadia"));
+page = await again.get("/equipe/connexion");
+page = await again.submit("/equipe/connexion", 'name="password"', {
+  intent: "password",
+  email: nadia,
+  password: first,
+});
+check("ancien mot de passe refusé", page.alert.includes("Connexion refusée"), page.alert);
+const next = `Nadia-${randomBytes(12).toString("hex")}`;
+await choose2(recovery, next);
+joined = await join(browser(new Map()), nadia, next);
+check("retour avec un nouveau téléphone", joined.done?.location?.endsWith("/equipe"), joined.step.alert);
+page = await act2({ intent: "save", role, countries: "GA", status: "suspended" });
+page = await join(browser(new Map()), nadia, next);
+check("membre suspendu refusé", page.step.alert.includes("Connexion refusée"), page.step.alert);
+
+await desk.get("/equipe/membres");
+const gone = `annule-${run}@gapin.test`;
+await desk.submit("/equipe/membres", 'name="email"', { name: "Paul", email: gone, role, countries: "GA" });
+const goneId = sql(`select id from auth.users where email='${gone}'`);
+await desk.get("/equipe/membres");
+await desk.submit("/equipe/membres", `value="${goneId}"`, { intent: "cancel", confirmed: "on" });
+check("invitation annulée", sql(`select count(*) from auth.users where email='${gone}'`) === "0");
 check("journal d'accès écrit", Number(sql(`select count(*) from private.audit_logs where entity_id='${id}'`)) >= 3);
 
 expect("valider deux fois refusé", await api(decide, { token: mod.aal2, json: { decision: "approved" } }), 409);

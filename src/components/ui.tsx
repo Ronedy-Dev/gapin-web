@@ -68,7 +68,7 @@ export function Alert({ error, info }: { error?: string; info?: string }) {
 /** Page simple centrée : introuvable, erreur, information. */
 export function Screen({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto my-12 flex max-w-[520px] flex-col items-center gap-3 text-center">
+    <div data-centre className="mx-auto my-12 flex w-full max-w-[520px] flex-col items-center gap-3 text-center">
       <h1 className="font-titre text-[26px] font-bold">{title}</h1>
       {children}
     </div>

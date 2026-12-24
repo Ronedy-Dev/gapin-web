@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { chooseCountry } from "@/app/actions/client";
-import { Footer } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { btn, Logo } from "@/components/ui";
 import { LANGUAGES, t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
@@ -38,8 +38,8 @@ async function Countries() {
 export default function Page() {
   return (
     <>
-      <main className="mx-auto w-full max-w-[1200px] px-5 pb-10">
-        <form action={chooseCountry} className="mx-auto my-10 flex max-w-[520px] flex-col gap-[22px]">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center px-5 pb-10">
+        <form action={chooseCountry} className="mx-auto my-10 flex w-full max-w-[520px] flex-col gap-[22px]">
           <Logo width={147} height={48} />
           <div>
             <h1 className="font-titre text-3xl leading-[1.2] font-bold">{t.welcome.title}</h1>

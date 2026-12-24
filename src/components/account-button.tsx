@@ -4,7 +4,7 @@ import Link from "next/link";
 import { t } from "@/i18n";
 import { useApp, useSession } from "./providers";
 
-const style = "flex h-11 items-center px-3 text-sm font-medium";
+const style = "flex h-11 items-center px-1.5 text-sm font-medium whitespace-nowrap lg:px-3";
 
 export function AccountButton() {
   const session = useSession();
@@ -25,7 +25,8 @@ export function AccountButton() {
       }}
       className={style}
     >
-      {t.header.login}
+      <span className="lg:hidden">{t.header.loginShort}</span>
+      <span className="max-lg:hidden">{t.header.login}</span>
     </a>
   );
 }

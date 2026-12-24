@@ -92,7 +92,7 @@ function Offline() {
   return (
     <p
       role="status"
-      className={offline ? "fixed inset-x-0 top-0 z-30 bg-orange px-4 py-2 text-center text-sm" : "hidden"}
+      className={offline ? "fixed inset-x-0 bottom-0 z-30 bg-orange px-4 py-2 text-center text-sm" : "hidden"}
     >
       {offline && t.offline}
     </p>

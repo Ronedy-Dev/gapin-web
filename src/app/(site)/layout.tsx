@@ -1,4 +1,5 @@
-import { Footer, Header } from "@/components/header";
+import { Footer } from "@/components/footer";
+import { Header } from "@/components/header";
 import { Providers } from "@/components/providers";
 import { platformStatus } from "@/lib/platform";
 import { t } from "@/i18n";
@@ -23,7 +24,10 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         {t.skip}
       </a>
       <Header />
-      <main id="contenu" className="mx-auto w-full max-w-[1200px] px-5 pb-10">
+      <main
+        id="contenu"
+        className="mx-auto w-full max-w-[1200px] flex-1 px-5 pb-10 has-[>[data-centre]]:flex has-[>[data-centre]]:flex-col has-[>[data-centre]]:justify-center"
+      >
         {children}
       </main>
       <Footer />

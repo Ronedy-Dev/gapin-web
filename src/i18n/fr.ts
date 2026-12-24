@@ -264,7 +264,7 @@ export const fr = {
     text: "Ouvrez votre boutique, ajoutez vos produits, et les clients vous écrivent sur WhatsApp.",
     soon: "L’inscription vendeur ouvrira bientôt : la connexion par téléphone n’est pas encore disponible.",
     steps: [
-      "Connectez-vous avec votre numéro de téléphone.",
+      "Connectez-vous, avec un numéro de téléphone vérifié.",
       "Décrivez votre boutique et l’emplacement de votre étal.",
       "Envoyez votre pièce d’identité : Gapin vérifie chaque vendeur.",
       "Ajoutez vos produits, avec leurs photos.",

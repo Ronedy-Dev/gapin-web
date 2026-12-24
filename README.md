@@ -69,7 +69,25 @@ car leur contrôle anti-robot est différent.
 
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.
 - Accès : mot de passe, double authentification, session de 12 heures. Appeler `staff_context()` à chaque page du back-office.
-- Premier super admin : créer son compte dans Supabase, puis appeler une seule fois `create_first_admin` avec la clé serveur.
+- Back-office : `/equipe`. Il a sa propre session (cookie `gapin-equipe`, envoyé sous `/equipe` seulement) et sa règle de sécurité stricte.
+- Aujourd'hui : connexion, file des boutiques à vérifier, consultation de la pièce, valider, refuser ou demander une nouvelle pièce.
+
+### Créer le premier super admin (une seule fois)
+
+1. Supabase > Authentication > Users > **Add user** : une adresse réservée à l'équipe (différente de votre compte client),
+   un mot de passe long, **Auto Confirm User** coché.
+2. Supabase > SQL Editor, avec la même adresse :
+   ```sql
+   select private.create_first_admin((select id from auth.users where email = 'adresse@exemple.com'), 'Votre nom');
+   ```
+3. Ouvrir `/equipe` **tout de suite** et activer la double authentification : tant qu'elle ne l'est pas, le mot de passe suffit
+   pour l'activer à votre place.
+
+Téléphone d'authentification perdu (le compte redemandera une activation) :
+
+```sql
+delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'adresse@exemple.com');
+```
 
 ## API serveur
 

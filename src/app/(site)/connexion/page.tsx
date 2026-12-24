@@ -31,7 +31,7 @@ async function Form() {
 
 export default function Page() {
   return (
-    <div className="mx-auto my-10 max-w-[440px] rounded-[20px] border border-brume p-6">
+    <div data-centre className="mx-auto my-10 w-full max-w-[440px] rounded-[20px] border border-brume p-6">
       <Suspense fallback={<span className="attente block h-72 rounded-xl" />}>
         <Form />
       </Suspense>

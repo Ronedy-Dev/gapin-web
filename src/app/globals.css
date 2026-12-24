@@ -26,7 +26,27 @@
   --font-titre: var(--font-poppins), system-ui, sans-serif;
 }
 
+/* Hauteur de l'en-tête, fixe : deux rangées sur téléphone, une à partir de 1024 px */
+:root {
+  --entete: 7.25rem;
+}
+@media (min-width: 64rem) {
+  :root {
+    --entete: 4.75rem;
+  }
+}
+
 @layer base {
+  html {
+    /* Un élément visé ou sélectionné au clavier ne passe pas sous l'en-tête */
+    scroll-padding-top: var(--entete);
+  }
+  /* Écran très bas (téléphone couché) : l'en-tête défile avec la page */
+  @media (max-height: 500px) {
+    html {
+      scroll-padding-top: 0;
+    }
+  }
   body {
     background: #ffffff;
     color: var(--color-bleu);

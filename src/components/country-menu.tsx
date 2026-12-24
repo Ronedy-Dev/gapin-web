@@ -14,21 +14,29 @@ export function CountryMenu({
   countries: { code: string; name: string; label: string }[];
   className: string;
 }) {
-  const [open, setOpen] = useState(false);
+  // Retient le pays d'ouverture : la liste se referme d'elle-même quand le pays change
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const open = openFor === current.code;
   return (
-    <>
+    <div onKeyDown={(e) => e.key === "Escape" && setOpenFor(null)}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpenFor(open ? null : current.code)}
         aria-expanded={open}
         title={t.header.country}
         className={className}
       >
         <Globe size={16} />
-        {current.name}
+        <span aria-hidden="true" className="lg:hidden">
+          {current.code}
+        </span>
+        <span className="max-lg:sr-only">{current.name}</span>
       </button>
       {open && (
-        <form action={chooseCountry} className="apparait order-6 flex w-full flex-wrap gap-2">
+        <form
+          action={chooseCountry}
+          className="apparait absolute inset-x-0 top-full z-10 flex flex-wrap gap-2 rounded-b-2xl border border-brume bg-white p-3"
+        >
           {countries.map((c) => (
             <button
               key={c.code}
@@ -42,6 +50,6 @@ export function CountryMenu({
           ))}
         </form>
       )}
-    </>
+    </div>
   );
 }

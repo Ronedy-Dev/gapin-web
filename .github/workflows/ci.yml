@@ -1,0 +1,69 @@
+# Vérifie chaque PR avant qu'elle n'arrive sur main (Vercel met main en ligne automatiquement).
+# Aucun secret : la base est locale, jetable, avec des clés créées pour l'occasion.
+name: Vérifications
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DO_NOT_TRACK: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  SUPABASE_TELEMETRY_DISABLED: "1"
+jobs:
+  site:
+    name: Site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  database:
+    name: Base et parcours
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Clés jetables
+        run: npm run keys
+      - name: Démarrer la base locale
+        run: npm run db:start > /dev/null
+      - name: Relier le site à la base locale
+        run: |
+          eval "$(npx supabase status -o env)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+          } >> .env.local
+      - name: Attaques sur la base
+        run: npm run test:db
+      - run: npm run build
+      - name: Parcours complet
+        run: npm run test:e2e
+
+  # À part, pour qu'une faille publiée ailleurs soit signalée sans bloquer une correction urgente.
+  audit:
+    name: Failles des dépendances
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - run: npm audit --audit-level=high

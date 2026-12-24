@@ -1,11 +1,11 @@
 "use client";
 
-import Script from "next/script";
 import { use, useActionState, useEffect, useRef, useState } from "react";
 import { login } from "@/app/actions/login";
 import { t } from "@/i18n";
 import type { Channel } from "@/server/channels";
 import type { LoginState } from "./login-state";
+import { TurnstileWidget } from "./turnstile-widget";
 import { Alert, btn, input, label, quiet } from "./ui";
 
 export type LoginOptions = { channels: Channel[]; termsVersion: string; turnstileKey?: string };
@@ -85,10 +85,6 @@ function ContactStep({
   const first = state.channel && channels.includes(state.channel) ? state.channel : channels[0];
   const [channel, setChannel] = useState<Channel>(first);
   const mail = channel === "email";
-  // Un jeton anti-robot ne sert qu'une fois : en demander un neuf après une erreur
-  useEffect(() => {
-    (window as { turnstile?: { reset(): void } }).turnstile?.reset();
-  }, [state]);
   return (
     <form action={action} className="flex flex-col gap-3.5">
       <p className="text-sm leading-normal text-ardoise">{intro}</p>
@@ -132,12 +128,7 @@ function ContactStep({
         aria-describedby="contact-error"
         className={input}
       />
-      {turnstileKey && (
-        <>
-          <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" />
-          <div className="cf-turnstile" data-sitekey={turnstileKey} data-language="fr" data-size="flexible" />
-        </>
-      )}
+      {turnstileKey && <TurnstileWidget siteKey={turnstileKey} resetOn={state} />}
       <div id="contact-error" className="empty:hidden">
         <Alert error={state.error} />
       </div>

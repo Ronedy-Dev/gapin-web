@@ -9,7 +9,8 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Sur main, chaque version fusionnée est vérifiée jusqu'au bout
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   DO_NOT_TRACK: "1"
   NEXT_TELEMETRY_DISABLED: "1"
@@ -40,8 +41,21 @@ jobs:
       - run: npm ci
       - name: Clés jetables
         run: npm run keys
+      # Les ports de la base sont dans la plage que Linux prête aux connexions sortantes
+      - name: Réserver les ports de la base
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54324
+      # Le registre par défaut (public.ecr.aws) refuse parfois les téléchargements (« Rate exceeded »)
       - name: Démarrer la base locale
-        run: npm run db:start > /dev/null
+        env:
+          SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+        run: |
+          for essai in 1 2 3; do
+            npm run db:start > /dev/null && exit 0
+            echo "::warning::Démarrage de la base raté (essai $essai sur 3)"
+            npm run db:stop -- --no-backup || true
+            sleep $((essai * 30))
+          done
+          exit 1
       - name: Relier le site à la base locale
         run: |
           eval "$(npx supabase status -o env)"

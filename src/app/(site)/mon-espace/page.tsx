@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { chooseCountry } from "@/app/actions/client";
 import { CardsSkeleton, ProductCard, SellerCard } from "@/components/cards";
 import { AddPhone } from "@/components/add-phone";
+import { MarkRead } from "@/components/mark-read";
 import { AccountExit, RateButton } from "@/components/space";
 import { btn, Crumbs, h1, input, label, Notice, productGrid, shopGrid, textLink } from "@/components/ui";
 import { LANGUAGES, t } from "@/i18n";
@@ -18,7 +19,7 @@ import { getSession, type Session } from "@/server/session";
 
 export const metadata: Metadata = { title: "Mon espace – Gapin" };
 
-const TABS = ["favoris", "suivis", "contacts", "avis", "reglages"] as const;
+const TABS = ["favoris", "suivis", "contacts", "avis", "notifications", "reglages"] as const;
 type Tab = (typeof TABS)[number];
 
 async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchParams">) {
@@ -26,14 +27,24 @@ async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchPar
   if (!session?.has_profile) redirect("/connexion");
   const asked = (await searchParams).rubrique;
   const tab: Tab = TABS.find((x) => x === asked) ?? "favoris";
-  const { data, error } = await (await createClient()).rpc("my_contacts");
-  if (error) throw new Error("space_unavailable");
+  const supabase = await createClient();
+  const [{ data, error }, notifications] = await Promise.all([
+    supabase.rpc("my_contacts"),
+    supabase
+      .from("notifications")
+      .select("id, kind, title, body, link, read_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+  if (error || notifications.error) throw new Error("space_unavailable");
+  const unread = notifications.data.filter((n) => !n.read_at).length;
   const reviews = data.filter((c) => c.rating);
   const counts: Record<Tab, number | null> = {
     favoris: session.favorites.length,
     suivis: session.follows.length,
     contacts: data.length,
     avis: reviews.length,
+    notifications: unread || null,
     reglages: null,
   };
   return (
@@ -103,7 +114,60 @@ async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchPar
         ) : (
           <Notice>{t.space.noReviews}</Notice>
         ))}
+      {tab === "notifications" && <Notifications list={notifications.data} />}
       {tab === "reglages" && <Settings login={session.login} />}
+    </>
+  );
+}
+
+/** Page à ouvrir quand la notification n'en désigne pas. */
+const LINKS: Record<string, string> = {
+  follower: "/ma-boutique",
+  review: "/ma-boutique/avis",
+  verification: "/ma-boutique",
+  moderation: "/ma-boutique",
+};
+
+type Notification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+function Notifications({ list }: { list: Notification[] }) {
+  if (!list.length) return <Notice>{t.space.noNotifications}</Notice>;
+  return (
+    <>
+      <MarkRead />
+      <ul className="flex flex-col divide-y divide-brume overflow-hidden rounded-2xl border border-brume">
+        {list.map((n) => {
+          const href = n.link ?? LINKS[n.kind];
+          return (
+            <li key={n.id} className={`px-4 py-3.5 text-sm leading-normal break-words ${n.read_at ? "" : "bg-menthe"}`}>
+              <p className="text-[15px] font-semibold">
+                {!n.read_at && <span className="mr-1.5 text-sapin">{t.space.unread} ·</span>}
+                {n.title}
+              </p>
+              {n.body && <p>{n.body}</p>}
+              <p className="text-ardoise">
+                {shortDate(n.created_at)}
+                {href && (
+                  <>
+                    {" · "}
+                    <Link href={href} className={textLink}>
+                      {t.space.open}
+                    </Link>
+                  </>
+                )}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

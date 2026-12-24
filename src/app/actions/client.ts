@@ -84,11 +84,11 @@ export async function contactSeller(
   };
 }
 
-export async function report(type: "product" | "seller", target: string, form: FormData): Promise<Result> {
+export async function report(type: "product" | "seller" | "review", target: string, form: FormData): Promise<Result> {
   const input = z
     .object({ target: id, reason: z.coerce.number().int().positive(), comment: z.string().trim().max(1000) })
     .safeParse({ target, reason: form.get("reason"), comment: form.get("comment") ?? "" });
-  if (!input.success || (type !== "product" && type !== "seller")) return { error: errorText(undefined) };
+  if (!input.success || !["product", "seller", "review"].includes(type)) return { error: errorText(undefined) };
   const { error } = await (
     await createClient()
   ).rpc("create_report", {
@@ -115,6 +115,11 @@ export async function rate(productId: string, form: FormData): Promise<Result> {
   if (error) return failure(error);
   refresh();
   return { ok: true };
+}
+
+export async function markNotificationsRead() {
+  // La base ne laisse marquer que les siennes, et seulement la date de lecture
+  await (await createClient()).from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
 }
 
 export async function signOut(): Promise<Result> {

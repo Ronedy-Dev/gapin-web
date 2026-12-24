@@ -109,6 +109,18 @@ export async function savePresentation(form: FormData): Promise<SellerResult> {
   });
 }
 
+/** Une seule réponse publique par avis : la base vérifie que l'avis vise sa boutique. */
+export async function replyReview(reviewId: string, form: FormData): Promise<SellerResult> {
+  return run(async () => {
+    const { supabase } = await seller();
+    const reply = z.string().min(2).max(1000).parse(text(form, "reply"));
+    const { error } = await supabase.rpc("reply_review", { p_review: uuid.parse(reviewId), p_reply: reply });
+    dbError(error);
+    refresh();
+    return { ok: true, message: t.seller.reviews.sent };
+  });
+}
+
 /** Adresse et position, chiffrées : sans revérification, le changement est inscrit au journal. */
 export async function saveLocation(form: FormData): Promise<SellerResult> {
   return run(async () => {

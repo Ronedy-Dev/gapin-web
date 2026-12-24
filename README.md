@@ -78,6 +78,7 @@ update private.platform_settings set value = '["vendeur.essai@exemple.com"]' whe
 - **Pièces d'identité : envoi fermé en ligne** tant que les textes légaux et le test d'intrusion ne sont pas faits. Pour l'ouvrir : variable `IDENTITY_UPLOAD=on` chez l'hébergeur. En local, toujours ouvert.
 - Statistiques (7 ou 30 jours) : une fiche ou une boutique compte une vue par jour et par navigateur, jamais pour son vendeur ; les vues partent par lots vers `/api/views` (limite par adresse si `TRUSTED_IP_HEADER` est réglé, sinon limite globale). Ce sont des ordres de grandeur, pas une mesure infalsifiable.
 - Adresse exacte et position GPS (`/ma-boutique/profil`) : chiffrées par le serveur, jamais publiques. L’équipe ayant le droit `validate` les affiche sur la fiche de la boutique, avec trace au journal.
+- Avis (`/ma-boutique/avis`) : une réponse publique par avis, signalement d’un avis abusif. Les notifications se lisent dans Mon espace.
 - Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket public `products`. Laisser `NEXT_PUBLIC_IMAGES_URL` vide.
 
 ## Équipe et droits

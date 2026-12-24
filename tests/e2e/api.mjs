@@ -1,0 +1,541 @@
+import { createHmac, randomBytes } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+import sharp from "sharp";
+
+process.loadEnvFile(".env.local");
+const APP = process.env.APP_URL ?? "http://localhost:3000";
+const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
+if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(URL_)) throw new Error("Tests réservés à une pile locale");
+const MAIL = process.env.MAIL_URL ?? "http://127.0.0.1:54324";
+const DB = process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const sql = (q) => execFileSync("psql", [DB, "-tAXq", "-c", q], { encoding: "utf8" }).trim();
+const LOG = process.env.APP_LOG ?? ".next/e2e.log"; // journal de Next.js : le code « envoyé » y est affiché en local
+const opts = { auth: { persistSession: false, autoRefreshToken: false } };
+const client = () => createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, opts);
+const admin = createClient(URL_, process.env.SUPABASE_SECRET_KEY, opts);
+
+let failed = 0;
+function check(label, ok, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"} ${label}${ok ? "" : ` ${detail}`}`);
+  if (!ok) failed++;
+}
+async function api(path, { token, json, form, method = "POST", headers = {} } = {}) {
+  const h = { ...headers };
+  if (token) h.authorization = `Bearer ${token}`;
+  if (json) h["content-type"] = "application/json";
+  const res = await fetch(APP + path, { method, headers: h, body: json ? JSON.stringify(json) : form });
+  const type = res.headers.get("content-type") ?? "";
+  const body = type.includes("json") ? await res.json() : Buffer.from(await res.arrayBuffer());
+  return { status: res.status, body, res };
+}
+const expect = (label, r, status) =>
+  check(label, r.status === status, `${r.status} ${Buffer.isBuffer(r.body) ? "" : JSON.stringify(r.body)}`);
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const hmac = (kind, value) =>
+  createHmac("sha256", Buffer.from(process.env.GAPIN_HMAC_KEY, "base64")).update(`${kind}:${value}`).digest("hex");
+const digits = (phone) => phone.replace(/\D/g, "");
+function sentCodes(phone) {
+  return [...readFileSync(LOG, "utf8").matchAll(/\[envoi simulé, base locale\] (\w+) (\S+) code (\d{6})/g)]
+    .filter((m) => m[2] === phone)
+    .map((m) => ({ channel: m[1], code: m[3] }));
+}
+
+const decode = (v) =>
+  v
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+/** Texte lisible d'une page, scripts retirés. */
+const text = (html) =>
+  decode(
+    html
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, "")
+      .replace(/<!--.*?-->/g, "")
+      .replace(/<[^>]+>/g, " "),
+  ).replace(/\s+/g, " ");
+const ACTIONS = Object.fromEntries(
+  Object.entries(JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8")).node).map(
+    ([id, a]) => [a.exportedName, id],
+  ),
+);
+
+/** Navigateur minimal : envoie les vrais formulaires du site, avec leurs champs cachés. */
+function browser(jar = new Map([["gapin_pays", "GA"]])) {
+  let last = "";
+  const cookie = () => [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
+  function keep(res) {
+    for (const c of res.headers.getSetCookie()) {
+      const [, name, value] = c.match(/^([^=]+)=([^;]*)/);
+      if (/max-age=0|1970/i.test(c)) jar.delete(name);
+      else jar.set(name, value);
+    }
+  }
+  async function get(path) {
+    const res = await fetch(APP + path, { headers: { cookie: cookie() }, redirect: "manual" });
+    keep(res);
+    last = await res.text();
+    return { status: res.status, html: last, text: text(last), location: res.headers.get("location") };
+  }
+  /** Envoie le formulaire affiché en dernier qui contient `marker`. */
+  async function submit(path, marker, fields) {
+    const form = last.split("<form").find((f) => f.split("</form>")[0].includes(marker));
+    if (!form) return { status: 0, alert: "formulaire absent", text: text(last) };
+    const body = new FormData();
+    for (const [tag] of form.split("</form>")[0].matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
+      const attr = (n) => decode((tag.match(new RegExp(`${n}="([^"]*)"`)) ?? [])[1] ?? "");
+      body.set(attr("name"), attr("value"));
+    }
+    for (const [k, v] of Object.entries(fields)) body.set(k, v);
+    const res = await fetch(APP + path, {
+      method: "POST",
+      headers: { cookie: cookie(), origin: APP },
+      body,
+      redirect: "manual",
+    });
+    keep(res);
+    last = await res.text();
+    const alert = decode([...last.matchAll(/role="alert"[^>]*>([^<]+)/g)].map((m) => m[1]).join(" "));
+    return { status: res.status, location: res.headers.get("location"), alert, html: last, text: text(last) };
+  }
+  /** Appelle une action du site comme le fait la page (bouton favori, contacter…). */
+  async function act(name, args, { origin = APP } = {}) {
+    let body = JSON.stringify(args);
+    if (args.some((x) => x instanceof FormData)) {
+      body = new FormData();
+      args.forEach((x, i) => x instanceof FormData && x.forEach((v, k) => body.append(`_${i + 1}_${k}`, v)));
+      body.append("0", JSON.stringify(args.map((x, i) => (x instanceof FormData ? `$K${i + 1}` : x))));
+    }
+    const res = await fetch(`${APP}/mon-espace`, {
+      method: "POST",
+      headers: {
+        cookie: cookie(),
+        origin,
+        "next-action": ACTIONS[name],
+        accept: "text/x-component",
+        ...(typeof body === "string" ? { "content-type": "text/plain;charset=UTF-8" } : {}),
+      },
+      body,
+      redirect: "manual",
+    });
+    keep(res);
+    const reply = await res.text();
+    return { status: res.status, reply, value: JSON.parse((reply.match(/^1:(\{.*\})$/m) ?? [])[1] ?? "null") };
+  }
+  return { jar, get, submit, act };
+}
+
+/** Connexion d'une application : demande passée par le serveur, code reçu par le hook d'envoi. */
+async function phoneLogin(phone) {
+  await admin.rpc("begin_code", { p_target: hmac("phone", digits(phone)), p_ip: null, p_channel: "sms" });
+  const sent = await admin.auth.signInWithOtp({ phone });
+  if (sent.error) throw sent.error;
+  await pause(300);
+  const c = client();
+  const { data, error } = await c.auth.verifyOtp({ phone, token: sentCodes(phone).at(-1).code, type: "sms" });
+  if (error) throw error;
+  return data.session;
+}
+
+function totp(secret) {
+  const bits = [...secret.replace(/=+$/, "")]
+    .map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0"))
+    .join("");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const h = createHmac("sha1", key).update(counter).digest();
+  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
+async function staff() {
+  const email = `mod-${randomBytes(4).toString("hex")}@gapin.test`;
+  const password = `Aa1${randomBytes(16).toString("hex")}`;
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error) throw created.error;
+  const { id } = created.data.user;
+  const first_admin = await admin.rpc("create_first_admin", { p_user: id, p_name: "Admin Test" });
+  if (first_admin.error) {
+    // Un super admin existe déjà (tests relancés) : celui-ci s'ajoute directement en base
+    sql(`insert into private.staff (user_id, role_id, full_name, status)
+         select '${id}', id, 'Admin Test', 'active' from private.roles where is_locked`);
+  }
+  const c = client();
+  const first = await c.auth.signInWithPassword({ email, password });
+  const aal1 = first.data.session.access_token;
+  const factor = await c.auth.mfa.enroll({ factorType: "totp" });
+  const verified = await c.auth.mfa.challengeAndVerify({
+    factorId: factor.data.id,
+    code: totp(factor.data.totp.secret),
+  });
+  if (verified.error) throw verified.error;
+  // Première page du back-office : elle accepte l'invitation
+  const context = await c.rpc("staff_context");
+  check("première connexion au back-office", context.data?.state === "ok", JSON.stringify(context));
+  return { aal1, aal2: verified.data.access_token };
+}
+
+// --- Connexion par les vrais formulaires -----------------------------------------------------
+const run = String(Date.now()).slice(-5);
+const P = (n) => `+24107${n}${run}`; // numéros fictifs, base locale seulement
+const site = browser(new Map());
+let page = await site.get("/");
+check("première visite : langue et pays", page.location?.endsWith("/bienvenue"), page.location);
+page = await site.get("/bienvenue");
+check("les pays viennent de la base", page.text.includes("Gabon") && page.text.includes("Cameroun"));
+page = await site.submit("/bienvenue", 'name="language"', { country: "GA" });
+check(
+  "pays choisi, retour à l'accueil",
+  page.location === "/" && site.jar.get("gapin_pays") === "GA",
+  `${page.status} ${page.location} ${page.alert} ${site.jar.get("gapin_pays")}`,
+);
+await site.get("/connexion");
+const ask = (channel, contact) => site.submit("/connexion", 'name="contact"', { intent: "send", channel, contact });
+page = await ask("whatsapp", "123");
+check("numéro incorrect refusé", page.alert.includes("numéro complet"), page.alert);
+page = await ask("whatsapp", "+33612345678");
+check("numéro d'un pays fermé refusé", page.alert.includes("numéro complet"), page.alert);
+page = await ask("email", "pas-un-mail");
+check("e-mail incorrect refusé", page.alert.length > 5 && page.html.includes('name="contact"'), page.alert);
+page = await ask("whatsapp", P(9));
+check("demande de code acceptée", page.html.includes('name="code"'), `${page.status} ${page.alert}`);
+await pause(300);
+check("code parti par WhatsApp", sentCodes(P(9)).at(-1)?.channel === "whatsapp");
+const raw_cookie = site.jar.get("gapin_otp");
+check("numéro illisible dans le cookie", !!raw_cookie && !decodeURIComponent(raw_cookie).includes("2410"));
+const sendForm = (fields) => site.submit("/connexion", 'name="code"', fields);
+page = await sendForm({ intent: "verify", code: "000000" });
+check("code faux refusé", page.alert.includes("faux"), page.alert);
+page = await sendForm({ intent: "sms" });
+check("second code trop tôt refusé", page.alert.includes("30 secondes"), page.alert);
+page = await site.get("/connexion");
+check("page rechargée : le code reste demandé", page.html.includes('name="code"'));
+page = await sendForm({ intent: "verify", code: sentCodes(P(9)).at(-1).code });
+check("bon code : création du profil", page.html.includes('name="firstName"'), `${page.status} ${page.alert}`);
+const signUp = (fields) =>
+  site.submit("/connexion", 'name="firstName"', { intent: "profile", firstName: "Ana", ...fields });
+page = await signUp({});
+check("profil refusé sans accepter les conditions", page.alert.includes("acceptez"), page.alert);
+page = await signUp({ terms: "on", termsVersion: "v0" });
+check("ancienne version des conditions refusée", page.alert.includes("changé"), page.alert);
+page = await site.get("/connexion");
+page = await signUp({ terms: "on" });
+check("profil créé", page.text.includes("Ana") && !page.alert, `${page.status} ${page.alert}`);
+check("Mon espace affiché", (await site.get("/mon-espace")).text.includes("Ana"));
+
+const mail = `essai-${run}@gapin.test`;
+const byMail = browser();
+await byMail.get("/connexion");
+page = await byMail.submit("/connexion", 'name="contact"', { intent: "send", channel: "email", contact: mail });
+check("demande par e-mail acceptée", page.html.includes('name="code"'), `${page.status} ${page.alert}`);
+await pause(500);
+const inbox = await (await fetch(`${MAIL}/api/v1/search?query=to:${mail}`)).json();
+const message = await (await fetch(`${MAIL}/api/v1/message/${inbox.messages[0].ID}`)).json();
+const mailCode = message.HTML.match(/\b\d{6}\b/)[0];
+check("e-mail en français", message.Subject === "Votre code Gapin");
+page = await byMail.submit("/connexion", 'name="code"', { intent: "verify", code: mailCode });
+check("connexion par e-mail", page.html.includes('name="firstName"'), `${page.status} ${page.alert}`);
+
+// --- Attaques de l'audit : toutes doivent échouer maintenant ------------------------------------
+const forged = browser();
+forged.jar.set("gapin_otp", encodeURIComponent("+33612345678"));
+const forgedPage = await forged.get("/connexion");
+check("cookie fabriqué refusé", !forgedPage.html.includes("+33612345678") && !forgedPage.html.includes('name="code"'));
+const direct = await client().auth.signInWithOtp({ phone: P(8) });
+check(
+  "code demandé à Supabase sans notre serveur : aucun envoi",
+  !!direct.error && !sentCodes(P(8)).length,
+  direct.error?.message,
+);
+const abroad = "+33612345678";
+await admin.rpc("begin_code", { p_target: hmac("phone", digits(abroad)), p_ip: null, p_channel: "sms" });
+const foreign = await admin.auth.signInWithOtp({ phone: abroad });
+check("aucun message vers un pays fermé", !!foreign.error && !sentCodes(abroad).length);
+const hookUrl = "/api/hooks/send-sms";
+const hookBody = { user: { phone: digits(P(7)) }, sms: { otp: "123456" } };
+expect("hook d'envoi sans signature refusé", await api(hookUrl, { json: hookBody }), 401);
+const weak = client();
+await weak.auth.signUp({ email: `mdp-${run}@gapin.test`, password: "Motdepasse123456" });
+sql(`update auth.users set email_confirmed_at = now() where email = 'mdp-${run}@gapin.test'`);
+const byPassword = await weak.auth.signInWithPassword({ email: `mdp-${run}@gapin.test`, password: "Motdepasse123456" });
+check("mot de passe refusé à un client", !byPassword.data.session, "session ouverte");
+const tries = [];
+for (let i = 0; i < 9; i++)
+  tries.push((await admin.rpc("begin_verify", { p_target: hmac("phone", digits(P(6))), p_ip: null })).data);
+check("9e essai de code bloqué", tries.filter(Boolean).length === 8 && tries[8] === false);
+
+const vendor = await phoneLogin(P(1));
+const buyer = await phoneLogin(P(2));
+const V = vendor.access_token;
+const C = buyer.access_token;
+const shop = { name: "Chez Test", country: "GA", whatsapp: P(1) };
+
+expect("sans profil : refusé", await api("/api/shops", { token: V, json: shop }), 403);
+for (const [token, id] of [
+  [V, vendor.user.id],
+  [C, buyer.user.id],
+]) {
+  const as = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    ...opts,
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { error } = await as
+    .from("profiles")
+    .insert({ id, country_code: "GA", first_name: "Test", terms_version: "brouillon" });
+  if (error) throw error;
+}
+const asVendor = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+  ...opts,
+  global: { headers: { Authorization: `Bearer ${V}` } },
+});
+const bypass = await asVendor.rpc("create_my_shop", {
+  p_user: vendor.user.id,
+  p_id: vendor.user.id,
+  p_name: "Sans serveur",
+  p_country: "GA",
+  p_market: null,
+  p_stall: null,
+  p_whatsapp: "\\x00",
+  p_whatsapp_hmac: "\\x00",
+  p_category: null,
+});
+check("boutique créée sans passer par le serveur : refusé", bypass.error?.code === "42501", bypass.error?.message);
+expect("anonyme refusé", await api("/api/shops", { json: shop }), 403);
+expect("jeton falsifié refusé", await api("/api/shops", { token: "x.y.z", json: shop }), 401);
+expect("champ inconnu refusé", await api("/api/shops", { token: V, json: { ...shop, status: "verified" } }), 400);
+const created = await api("/api/shops", { token: V, json: shop });
+expect("création de boutique", created, 201);
+const id = created.body.id;
+const taken = await api("/api/shops", { token: C, json: { ...shop, name: "Copie" } });
+check(
+  "même WhatsApp pour une autre boutique refusé",
+  taken.status === 409 && taken.body.error === "whatsapp_taken",
+  JSON.stringify(taken.body),
+);
+expect(
+  "pays pas encore ouvert refusé",
+  await api("/api/shops", { token: C, json: { ...shop, country: "CM", whatsapp: P(4) } }),
+  400,
+);
+expect("deuxième boutique refusée", await api("/api/shops", { token: V, json: shop }), 409);
+check(
+  "numéro illisible en base",
+  !sql(`select encode(whatsapp_enc,'escape') from private.seller_private where seller_id='${id}'`).includes(
+    digits(P(1)),
+  ),
+);
+expect("contact impossible avant validation", await api("/api/contact", { token: C, json: { sellerId: id } }), 404);
+
+const photo = await sharp({ create: { width: 800, height: 500, channels: 3, background: "#1fa85a" } })
+  .withExif({ IFD0: { Copyright: "GPS-SECRET" } })
+  .jpeg()
+  .toBuffer();
+function identity(extra = {}) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ idType: "cni", idNumber: `GA-${run} 456`, ...extra })) form.set(k, v);
+  for (const side of ["front", "back", "selfie"]) form.set(side, new Blob([photo], { type: "image/jpeg" }), "p.jpg");
+  return form;
+}
+const fake = identity();
+fake.set("front", new Blob(["<svg/>"], { type: "image/jpeg" }), "p.jpg");
+expect("faux fichier image refusé", await api("/api/shops/me/identity", { token: V, form: fake }), 415);
+expect("client sans boutique refusé", await api("/api/shops/me/identity", { token: C, form: identity() }), 404);
+const big = identity();
+big.set("front", new Blob([Buffer.alloc(4_500_000)]), "p.jpg");
+expect("envoi trop lourd refusé", await api("/api/shops/me/identity", { token: V, form: big }), 413);
+expect("envoi de la pièce", await api("/api/shops/me/identity", { token: V, form: identity() }), 201);
+expect("second envoi refusé", await api("/api/shops/me/identity", { token: V, form: identity() }), 409);
+const files = async () => (await admin.storage.from("identities").list(id)).data.map((f) => f.name);
+check("3 fichiers seulement, aucun orphelin", (await files()).length === 3, String((await files()).length));
+const raw = await admin.storage.from("identities").download(`${id}/${(await files())[0]}`);
+const stored = Buffer.from(await raw.data.arrayBuffer());
+check("fichier stocké chiffré", stored[0] === 1 && !stored.includes("JFIF") && !stored.includes("GPS-SECRET"));
+
+const mod = await staff();
+const meta = `/api/admin/identities/${id}`;
+expect("vendeur ne lit pas les pièces", await api(meta, { token: V, method: "GET" }), 403);
+expect("modérateur sans double authentification refusé", await api(meta, { token: mod.aal1, method: "GET" }), 403);
+const opened = await api(meta, { token: mod.aal2, method: "GET" });
+expect("modérateur ouvre la fiche", opened, 200);
+check("numéro de pièce déchiffré", opened.body.number === `GA-${run} 456`);
+const image = await api(`${meta}/front`, { token: mod.aal2, method: "GET" });
+expect("image déchiffrée", image, 200);
+check(
+  "image valide, sans métadonnées, sans cache",
+  (await sharp(image.body).metadata()).exif === undefined && image.res.headers.get("cache-control") === "no-store",
+);
+expect("identifiant invalide", await api("/api/admin/identities/abc", { token: mod.aal2, method: "GET" }), 400);
+const decide = `/api/admin/sellers/${id}/decision`;
+expect("vendeur ne se valide pas", await api(decide, { token: V, json: { decision: "approved" } }), 403);
+expect("validation", await api(decide, { token: mod.aal2, json: { decision: "approved" } }), 200);
+check("journal d'accès écrit", Number(sql(`select count(*) from private.audit_logs where entity_id='${id}'`)) >= 3);
+
+expect("valider deux fois refusé", await api(decide, { token: mod.aal2, json: { decision: "approved" } }), 409);
+
+const contact = await api("/api/contact", { token: C, json: { sellerId: id } });
+expect("contact du vendeur", contact, 200);
+check("lien WhatsApp correct", contact.body.url?.startsWith(`https://wa.me/${digits(P(1))}?text=`), contact.body.url);
+
+const jar = new Map();
+const web = createServerClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+  cookies: {
+    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+    setAll: (all) => all.forEach((c) => jar.set(c.name, c.value)),
+  },
+});
+await web.auth.setSession(buyer);
+await new Promise((r) => setTimeout(r, 200));
+const cookie = [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
+const asWeb = (origin, extra = {}) =>
+  api("/api/contact", { json: { sellerId: id }, headers: { cookie, origin, ...extra } });
+expect("cookie + notre origine", await asWeb(APP), 200);
+expect("cookie + autre origine refusé", await asWeb("https://evil.test"), 403);
+expect("cookie + requête inter-sites refusée", await asWeb(APP, { "sec-fetch-site": "cross-site" }), 403);
+
+expect(
+  "changement de numéro",
+  await api("/api/shops/me", { token: V, method: "PATCH", json: { whatsapp: P(3) } }),
+  200,
+);
+expect("boutique retirée jusqu'à revérification", await api("/api/contact", { token: C, json: { sellerId: id } }), 404);
+
+expect("bannissement", await api(decide, { token: mod.aal2, json: { decision: "banned", reason: "Arnaque" } }), 200);
+expect("boutique bannie non validable", await api(decide, { token: mod.aal2, json: { decision: "approved" } }), 409);
+const dead = await client().auth.refreshSession({ refresh_token: vendor.refresh_token });
+check("compte banni : session non prolongée", !!dead.error);
+const other = await api("/api/shops", { token: C, json: { ...shop, name: "Chez C", whatsapp: P(5) } });
+expect("le client ouvre sa boutique", other, 201);
+const reused = await api("/api/shops/me/identity", { token: C, form: identity({ idNumber: `ga/${run}.456` }) });
+expect("pièce bannie, écrite autrement : refusée", reused, 403);
+
+expect("purge sans secret", await api("/api/cron/purge", { method: "GET" }), 401);
+sql(`update private.seller_identities set purge_after = current_date - 1 where seller_id='${id}'`);
+const purge = await api("/api/cron/purge", { token: process.env.CRON_SECRET, method: "GET" });
+expect("purge", purge, 200);
+check("fichiers supprimés", (await files()).length === 0 && purge.body.purged === 1, JSON.stringify(purge.body));
+
+// --- Espace client : les pages et les boutons, comme un visiteur --------------------------------
+const seller = await phoneLogin(P(0));
+sql(`insert into public.profiles (id, first_name, country_code, terms_version)
+     values ('${seller.user.id}', 'Vendeur', 'GA', 'brouillon')`);
+const market = sql("select id from public.markets where slug = 'mont-bouet'");
+const shopName = `Baskets Essai ${run}`;
+const opened2 = await api("/api/shops", {
+  token: seller.access_token,
+  json: { name: shopName, country: "GA", marketId: market, stallLocation: "allée 4, étal 27", whatsapp: P(0) },
+});
+expect("boutique d'essai créée", opened2, 201);
+const S = opened2.body.id;
+sql(`update public.sellers set status = 'verified' where id = '${S}'`);
+const title = `Basket essai ${run} <b>`;
+const product = sql(`insert into public.products (seller_id, category_id, title, price, condition, sizes)
+  select '${S}', id, '${title}', 25000, 'used_very_good', '{41,42}' from public.categories where slug = 'chaussures' returning id`);
+const slug = sql(`select slug from public.sellers where id = '${S}'`);
+const fiche = `/p/${product}`;
+const boutique = `/b/${slug}`;
+check("adresse de boutique lisible", slug.startsWith(`baskets-essai-${run}-`), slug);
+
+const guest = browser();
+page = await guest.get(fiche);
+check(
+  "fiche : titre, prix, étal et vendeur",
+  [title, "25 000 FCFA", "allée 4, étal 27", shopName].every((x) => page.text.replaceAll("\u00a0", " ").includes(x)),
+);
+check("titre piégé affiché comme du texte", !page.html.includes(`${run} <b>`));
+const number = new RegExp(`${digits(P(0))}|${P(0).slice(4)}`);
+check("numéro du vendeur absent de la page", !number.test(page.html));
+page = await guest.get(boutique);
+check("la fiche mène à la boutique publique", page.text.includes(shopName) && page.html.includes(fiche));
+check("numéro du vendeur absent de la boutique", !number.test(page.html));
+page = await guest.get(`/recherche?q=essai+${run}`);
+check("recherche : le produit sort", page.html.includes(fiche));
+page = await guest.get("/recherche?q=zzzzqqq");
+check("recherche vide expliquée", page.text.includes("Aucun produit"));
+page = await guest.get("/recherche?q=%27%22%3E%3Cscript%3Ealert(1)%3C/script%3E&marche=../x&tri=zz&categorie=%00");
+check("recherche piégée sans effet", page.status === 200 && !page.html.includes("<script>alert(1)"));
+page = await guest.get("/mon-espace");
+check("Mon espace demande la connexion", /connexion/.test(page.location ?? page.html));
+expect("export refusé sans connexion", await api("/api/moi/export", { method: "GET" }), 401);
+let done = await guest.act("contactSeller", [S, product, "42"]);
+check("contact refusé sans connexion", !!done.value?.error && !done.value.url, done.reply.slice(0, 200));
+done = await guest.act("toggle", ["favorite", product, true]);
+check("favori refusé sans connexion", !!done.value?.error, done.reply.slice(0, 200));
+
+await pause(1100);
+done = await site.act("contactSeller", [S, product, "42"]);
+const wa = decodeURIComponent(done.value?.url ?? "").replaceAll("\u00a0", " ");
+check(
+  "contact : message des maquettes",
+  wa.startsWith(
+    `https://wa.me/${digits(P(0))}?text=Bonjour, je vous contacte depuis Gapin pour « ${title} » à 25 000 FCFA, pointure 42.`,
+  ),
+  wa || done.reply.slice(0, 300),
+);
+done = await site.act("contactSeller", [S, product, "99 <script>"]);
+check("taille inventée ignorée", !!done.value?.url && !done.value.url.includes("script"));
+done = await site.act("toggle", ["favorite", product, true]);
+check("favori ajouté", done.value?.ok === true, done.reply.slice(0, 300));
+done = await site.act("toggle", ["follow", S, true]);
+check("vendeur suivi", done.value?.ok === true);
+check(
+  "favori et suivi depuis un autre site refusés",
+  (await site.act("toggle", ["favorite", product, false], { origin: "https://evil.test" })).status >= 400,
+);
+page = await site.get("/mon-espace");
+check("favori dans Mon espace", page.html.includes(fiche) && page.text.includes("Favoris (1)"));
+page = await site.get("/mon-espace?rubrique=suivis");
+check("vendeur suivi dans Mon espace", page.html.includes(boutique));
+page = await site.get("/mon-espace?rubrique=contacts");
+check("contact dans Mon espace, note le lendemain", page.text.includes(shopName) && page.text.includes("24 h après"));
+const review = new FormData();
+review.set("rating", "5");
+review.set("comment", "Conforme");
+done = await site.act("rate", [product, review]);
+check("avis avant 24 h refusé", done.value?.error?.includes("24 h"), done.reply.slice(0, 300));
+sql(`update public.contacts set created_at = created_at - interval '25 hours' where product_id = '${product}'`);
+page = await site.get("/mon-espace?rubrique=contacts");
+check("après 24 h, le bouton pour noter apparaît", page.text.includes("Noter ce produit"));
+done = await site.act("rate", [product, review]);
+check("avis publié", done.value?.ok === true, done.reply.slice(0, 300));
+page = await site.get("/mon-espace?rubrique=avis");
+check("avis dans Mon espace", page.text.includes("5 sur 5") && page.text.includes("Conforme"));
+const complaint = new FormData();
+complaint.set("reason", sql("select min(id) from public.report_reasons"));
+done = await site.act("report", ["seller", S, complaint]);
+check("signalement envoyé", done.value?.ok === true, done.reply.slice(0, 300));
+done = await site.act("report", ["seller", S, complaint]);
+check("signalement en double refusé", !!done.value?.error);
+check(
+  "réglages : langue et pays",
+  (await site.get("/mon-espace?rubrique=reglages")).text.includes("Télécharger mes données"),
+);
+const webCookie = [...site.jar].map(([n, v]) => `${n}=${v}`).join("; ");
+const mine = await api("/api/moi/export", { method: "GET", headers: { cookie: webCookie } });
+check(
+  "export : mes données, pas celles du vendeur",
+  mine.status === 200 && JSON.stringify(mine.body).includes("Ana") && !JSON.stringify(mine.body).includes(digits(P(0))),
+  `${mine.status}`,
+);
+page = await site.submit("/mon-espace?rubrique=reglages", 'name="country"', { country: "CM" });
+page = await site.get("/");
+check(
+  "pays pas encore ouvert : écran prévu",
+  page.text.includes("Cameroun") && page.text.includes("Revenir au Gabon"),
+  page.text.slice(0, 200),
+);
+site.jar.set("gapin_pays", "GA");
+done = await site.act("closeAccount", []);
+check("compte fermé", done.value?.ok === true, done.reply.slice(0, 300));
+page = await site.get("/mon-espace");
+check("compte fermé : déconnecté", !page.text.includes("Ana"));
+
+const missing = await fetch(`${APP}/page-inconnue`);
+check("page introuvable en français", missing.status === 404 && (await missing.text()).includes("Page introuvable"));
+
+console.log(failed ? `${failed} échec(s)` : "Tout passe");
+process.exit(failed ? 1 : 0);

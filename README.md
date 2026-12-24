@@ -1,0 +1,100 @@
+# Gapin
+
+Met en relation les clients avec les vendeurs des grands marchés africains. Next.js 16 + Supabase.
+Le web, Android et iOS partagent la même base et les mêmes règles.
+
+## Prérequis
+
+Node.js 22.12 ou plus récent, Docker Desktop, Git. Pour les tests de parcours : `psql`.
+
+## Démarrer
+
+```sh
+npm install
+npm run keys        # ajoute à .env.local les clés manquantes, sans toucher aux autres
+npm run db:start    # base locale
+npm run db:reset    # applique toutes les migrations
+npm run db:status   # copier l'adresse et les clés « publishable » et « secret » dans .env.local
+npm run demo        # 4 boutiques fictives
+npm run dev         # http://localhost:3000
+```
+
+**Se connecter en local :** aucun message ne part. Le code WhatsApp ou SMS s'affiche dans le terminal de `npm run dev` ;
+l'e-mail arrive dans la boîte de test http://localhost:54324.
+
+## Commandes
+
+| Commande           | Rôle                                                                 |
+| ------------------ | -------------------------------------------------------------------- |
+| `npm run check`    | lint, types, tests unitaires                                         |
+| `npm run test:db`  | attaques contre la base locale, annulées à la fin                    |
+| `npm run test:e2e` | parcours complet : lance le site construit (`npm run build` d'abord) |
+| `npm run db:types` | régénère les types après une migration                               |
+
+## Codes de connexion
+
+1. Le formulaire appelle notre serveur : anti-robot, pays ouvert, limites (5 codes par heure et par numéro, 8 essais par quart d'heure).
+2. Supabase crée le code et appelle `/api/hooks/send-sms`, qui l'envoie par WhatsApp, puis par SMS si WhatsApp échoue.
+3. Un code demandé directement à Supabase n'est jamais envoyé.
+
+**Activer ou couper une voie :** réglage `code_channels` de la base, par exemple `["whatsapp", "sms"]`. L'effet est immédiat pour le
+web, Android et iOS. Une base neuve démarre avec `["email"]`. Un vendeur doit toujours vérifier son téléphone avant d'ouvrir sa boutique.
+
+```sql
+update private.platform_settings set value = '["whatsapp", "sms", "email"]' where key = 'code_channels';
+```
+
+**Applis Android et iOS :** il leur faudra une route qui demande un code par notre serveur. Elle s'écrira avec leur développement,
+car leur contrôle anti-robot est différent.
+
+## Espace client
+
+- Pages dans `src/app/(site)` et `src/app/bienvenue` ; textes dans `src/i18n/fr.ts`. Une langue de plus = un fichier de plus.
+- Adresses : `/`, `/recherche`, `/p/<produit>`, `/b/<boutique>`, `/mon-espace`, `/connexion`, `/bienvenue`, `/infos/<sujet>`.
+- Les pages publiques gardent leurs données 60 secondes : un produit modifié s'affiche au plus tard une minute après.
+- Le numéro d'un vendeur n'est jamais dans une page : il n'est donné qu'au clic, à un compte vérifié, et le contact est compté.
+- Pour Android et iOS, les mêmes fonctions de base : `search_products`, `search_summary`, `market_list`, `my_session`, `my_contacts`,
+  `create_review`, `create_report`, `export_my_data`, `close_my_account`.
+- Sans `NEXT_PUBLIC_IMAGES_URL`, les produits montrent le visuel d'attente des maquettes.
+
+## Équipe et droits
+
+- 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.
+- Accès : mot de passe, double authentification, session de 12 heures. Appeler `staff_context()` à chaque page du back-office.
+- Premier super admin : créer son compte dans Supabase, puis appeler une seule fois `create_first_admin` avec la clé serveur.
+
+## API serveur
+
+Cookie de session (web, même origine obligatoire) ou `Authorization: Bearer <jeton>` (mobile).
+
+| Route                                         | Rôle                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------ |
+| `POST /api/shops`                             | créer sa boutique (profil et téléphone vérifiés)                   |
+| `PATCH /api/shops/me`                         | changer nom, marché ou WhatsApp (revérification)                   |
+| `POST /api/shops/me/identity`                 | envoyer la pièce (`idType`, `idNumber`, `front`, `back`, `selfie`) |
+| `POST /api/contact`                           | obtenir le lien WhatsApp d'un vendeur                              |
+| `GET /api/admin/identities/:sellerId[/:side]` | consulter une pièce (droit `ids`, dans son pays)                   |
+| `POST /api/admin/sellers/:sellerId/decision`  | valider, refuser, redemander, avertir, suspendre, bannir, rétablir |
+| `GET /api/moi/export`                         | télécharger ses données (compte connecté)                          |
+| `GET /api/cron/purge`                         | ménage quotidien, protégé par `CRON_SECRET`                        |
+
+L'envoi d'une pièce est limité à 4,4 Mo : l'application compresse les photos avant.
+
+## Règles
+
+- Ne jamais ajouter `private` aux schémas exposés.
+- Toute évolution de la base = nouvelle migration. Ne jamais modifier une migration déjà appliquée.
+- Secrets dans `.env.local` uniquement, jamais dans Git ni dans une variable `NEXT_PUBLIC_`.
+- `supabase/config.jsonc` ne règle que la base locale : **ne jamais lancer `supabase config push`**.
+
+## Avant la mise en ligne
+
+1. **Supabase :** hook « Send SMS » vers `https://<domaine>/api/hooks/send-sms` avec `SEND_SMS_HOOK_SECRET`, hook « Custom Access Token » vers
+   `private.access_token_hook`, CAPTCHA Turnstile activé, codes valables 600 secondes, connexion anonyme coupée, serveur e-mail à soi.
+2. **Turnstile :** les deux clés. Sans elles, le site en ligne refuse d'envoyer un code.
+3. **WhatsApp et Twilio :** identifiants dans l'hébergeur ; limiter les pays autorisés chez Twilio.
+4. **Clés de chiffrement** propres à la production, avec une copie hors ligne. Les perdre, c'est perdre les numéros et les pièces.
+5. **`NEXT_PUBLIC_SITE_URL`** : l'adresse publique, pour les liens partagés.
+6. **`TRUSTED_IP_HEADER`** selon l'hébergeur, et le transfert d'adresse IP dans Supabase.
+7. **Textes légaux :** les écrire dans `src/i18n/infos.fr.ts`, puis mettre leur version dans le réglage `terms_version` (aujourd'hui « brouillon »).
+8. **Test d'intrusion** par un tiers et avis du Security Advisor de Supabase.

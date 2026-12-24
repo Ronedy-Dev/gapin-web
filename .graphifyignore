@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env*
+Context/
+Ressources/
+_to_delete/
+package.json
+package-lock.json

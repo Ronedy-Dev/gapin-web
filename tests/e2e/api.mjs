@@ -177,7 +177,7 @@ async function staff() {
   // Première page du back-office : elle accepte l'invitation
   const context = await c.rpc("staff_context");
   check("première connexion au back-office", context.data?.state === "ok", JSON.stringify(context));
-  return { aal1, aal2: verified.data.access_token };
+  return { email, password, secret: factor.data.totp.secret, aal1, aal2: verified.data.access_token };
 }
 
 // --- Connexion par les vrais formulaires -----------------------------------------------------
@@ -405,7 +405,69 @@ check(
 expect("identifiant invalide", await api("/api/admin/identities/abc", { token: mod.aal2, method: "GET" }), 400);
 const decide = `/api/admin/sellers/${id}/decision`;
 expect("vendeur ne se valide pas", await api(decide, { token: V, json: { decision: "approved" } }), 403);
-expect("validation", await api(decide, { token: mod.aal2, json: { decision: "approved" } }), 200);
+
+// --- Back-office : les vrais écrans --------------------------------------------------------------
+const desk = browser(new Map());
+const anonymous = await fetch(`${APP}/equipe`);
+const policy = anonymous.headers.get("content-security-policy") ?? "";
+check(
+  "back-office : règle stricte à jeton, sans cache",
+  /script-src [^;]*'nonce-/.test(policy) &&
+    !/script-src [^;]*unsafe-inline/.test(policy) &&
+    anonymous.headers.get("cache-control") === "no-store",
+  policy,
+);
+check("file fermée aux anonymes", !(await anonymous.text()).includes("Boutiques à vérifier"));
+check("image refusée sans session d'équipe", (await fetch(`${APP}/equipe/pieces/${id}/front`)).status >= 400);
+await desk.get("/equipe/connexion");
+const signIn = (email, password) =>
+  desk.submit("/equipe/connexion", 'name="password"', { intent: "password", email, password });
+page = await signIn(mod.email, "pas-le-bon-mot-de-passe");
+check("équipe : mauvais mot de passe refusé", page.alert.includes("Connexion refusée"), page.alert);
+const outsider = { email: `intrus-${run}@gapin.test`, password: `Aa1${randomBytes(16).toString("hex")}` };
+await admin.auth.admin.createUser({ ...outsider, email_confirm: true });
+page = await signIn(outsider.email, outsider.password);
+check("équipe : un compte non membre est refusé", page.alert.includes("Connexion refusée"), page.alert);
+page = await signIn(mod.email, mod.password);
+check("équipe : le code est demandé", page.text.includes("Code à 6 chiffres"), page.alert);
+page = await desk.get("/equipe");
+check("mot de passe seul : file fermée", !page.text.includes("Chez Ta"), page.text.slice(0, 200));
+await desk.get("/equipe/connexion");
+await signIn(mod.email, mod.password);
+page = await desk.submit("/equipe/connexion", 'name="factorId"', { intent: "verify", code: totp(mod.secret) });
+check("équipe : connexion avec le code", page.location?.endsWith("/equipe"), `${page.status} ${page.alert}`);
+page = await desk.get("/equipe");
+check("la boutique est dans la file", page.text.includes("Boutiques à vérifier") && page.html.includes(id));
+const sheet = `/equipe/boutiques/${id}`;
+const views = () =>
+  Number(sql(`select count(*) from private.audit_logs where entity_id='${id}' and action='identity.view'`));
+const before = views();
+page = await desk.get(sheet);
+check("fiche sans pièce : rien n'est déchiffré", !page.text.includes(`GA-${run}`) && views() === before);
+check("pas de validation sans la pièce", !page.html.includes('value="approved"'));
+page = await desk.get(`${sheet}?piece=1`);
+check("pièce affichée, consultation tracée", page.text.includes(`GA-${run} 456`) && views() > before);
+const shown = await fetch(`${APP}/equipe/pieces/${id}/selfie`, {
+  headers: { cookie: [...desk.jar].map(([n, v]) => `${n}=${v}`).join("; ") },
+});
+check("image servie à l'équipe", shown.status === 200 && shown.headers.get("content-type") === "image/jpeg");
+const choose = (fields) => desk.submit(`${sheet}?piece=1`, 'name="seen"', fields);
+page = await choose({ decision: "approved" });
+check("validation sans comparaison refusée", page.alert.includes("Cochez"), page.alert);
+await desk.get(`${sheet}?piece=1`);
+page = await choose({ decision: "rejected", reason: "" });
+check("refus sans motif refusé", page.alert.includes("motif"), page.alert);
+await desk.get(`${sheet}?piece=1`);
+sql(`update public.sellers set updated_at = now() where id='${id}'`); // le vendeur a changé quelque chose
+page = await choose({ decision: "approved", compared: "on" });
+check("boutique modifiée pendant l'examen : rien n'est validé", page.alert.includes("a changé"), page.alert);
+await desk.get(`${sheet}?piece=1`);
+page = await choose({ decision: "approved", compared: "on" });
+check(
+  "validation depuis le back-office",
+  sql(`select status from public.sellers where id='${id}'`) === "verified",
+  `${page.status} ${page.alert}`,
+);
 check("journal d'accès écrit", Number(sql(`select count(*) from private.audit_logs where entity_id='${id}'`)) >= 3);
 
 expect("valider deux fois refusé", await api(decide, { token: mod.aal2, json: { decision: "approved" } }), 409);

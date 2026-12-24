@@ -45,7 +45,7 @@ export async function clientIp(): Promise<string | null> {
   return (header && (await headers()).get(header)?.split(",")[0]?.trim()) || null;
 }
 
-function authClient(ip: string | null) {
+export function authClient(ip: string | null) {
   return createClient(publicEnv().url, serverEnv().supabaseSecretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     // Sans cette adresse, tous les visiteurs partageraient la même limite chez Supabase
@@ -61,7 +61,7 @@ function message(code: string | undefined) {
 
 const hashTarget = (p: Pick<Pending, "channel" | "target">) =>
   hashOf(p.channel === "email" ? "email" : "phone", p.target).toString("hex");
-const hashIp = (ip: string | null) => (ip ? hashOf("ip", ip).toString("hex") : null);
+export const hashIp = (ip: string | null) => (ip ? hashOf("ip", ip).toString("hex") : null);
 
 /** Revérifie TOUT à chaque envoi, même pour un renvoi : voie active, pays ouvert, limites. */
 async function allowCode(p: Omit<Pending, "sentAt">): Promise<{ error: string } | { ip: string | null }> {

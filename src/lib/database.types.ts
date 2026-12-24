@@ -971,6 +971,13 @@ export type Database = {
           whatsapp_enc: string;
         }[];
       };
+      my_shop_location: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          address_enc: string;
+          location_enc: string;
+        }[];
+      };
       my_shop_stats: { Args: { p_days: number }; Returns: Json };
       my_test_account: { Args: Record<PropertyKey, never>; Returns: boolean };
       open_identity: {
@@ -985,6 +992,13 @@ export type Database = {
           selfie_key: string;
           submitted_at: string;
           whatsapp_enc: string;
+        }[];
+      };
+      open_shop_location: {
+        Args: { p_seller: string };
+        Returns: {
+          address_enc: string;
+          location_enc: string;
         }[];
       };
       platform_status: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1086,6 +1100,7 @@ export type Database = {
       };
       set_featured: { Args: { p_days: number; p_position: number; p_seller: string }; Returns: string };
       set_my_language: { Args: { p_language: string }; Returns: undefined };
+      set_shop_location: { Args: { p_address: string; p_location: string; p_user: string }; Returns: string };
       set_staff: {
         Args: { p_countries: string[]; p_role: string; p_status: string; p_user: string };
         Returns: undefined;

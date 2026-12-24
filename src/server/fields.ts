@@ -16,3 +16,5 @@ export const hashOf = (kind: FingerprintKind, value: string) => fingerprint(serv
 export const whatsappContext = (sellerId: string) => `seller:${sellerId}:whatsapp`;
 export const idNumberContext = (sellerId: string) => `seller:${sellerId}:id_number`;
 export const fileContext = (storageKey: string) => `identity-file:${storageKey}`;
+export const addressContext = (sellerId: string) => `seller:${sellerId}:address`;
+export const locationContext = (sellerId: string) => `seller:${sellerId}:location`;

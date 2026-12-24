@@ -767,6 +767,52 @@ const fiche = `/p/${product}`;
 const boutique = `/b/${slug}`;
 check("adresse de boutique lisible", slug.startsWith(`baskets-essai-${run}-`), slug);
 
+// Adresse et position : saisies par le vendeur, chiffrées, lisibles par l'équipe seulement
+// Le code de l'application vient de partir : on fait comme si la minute d'attente était passée
+sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
+     where id = '${seller.user.id}'`);
+const sellerWeb = browser();
+await sellerWeb.get("/connexion");
+await sellerWeb.submit("/connexion", 'name="contact"', { intent: "send", channel: "whatsapp", contact: P(0) });
+await pause(300);
+const step = await sellerWeb.submit("/connexion", 'name="code"', {
+  intent: "verify",
+  code: sentCodes(P(0)).at(-1)?.code,
+});
+check(
+  "vendeur connecté par le formulaire",
+  !step.alert && [...sellerWeb.jar.keys()].some((k) => k.startsWith("sb-")),
+  step.alert,
+);
+const address = `Derrière la pharmacie ${run}`;
+const place = (position) => {
+  const form = new FormData();
+  form.set("address", address);
+  form.set("position", position);
+  return sellerWeb.act("saveLocation", [form]);
+};
+let saved = await place("999,999");
+check("position incohérente refusée", !!saved.value?.error, saved.reply.slice(0, 300));
+saved = await place("0.39012,9.45410");
+check("emplacement enregistré", saved.value?.ok === true, saved.reply.slice(0, 300));
+check(
+  "emplacement chiffré dans la base",
+  sql(`select position(convert_to('pharmacie','utf8') in address_enc) = 0 and octet_length(location_enc) > 20
+       from private.seller_private where seller_id = '${S}'`) === "t",
+);
+page = await sellerWeb.get("/ma-boutique/profil");
+check("le vendeur relit son adresse", page.text.includes(address) && page.html.includes("0.39012,9.45410"));
+page = await desk.get(`/equipe/boutiques/${S}`);
+check("équipe : emplacement masqué tant qu'il n'est pas demandé", !page.text.includes(address));
+page = await desk.get(`/equipe/boutiques/${S}?lieu=1`);
+check(
+  "équipe : emplacement affiché et consultation tracée",
+  page.text.includes(address) &&
+    sql(`select count(*) from private.audit_logs where entity_id = '${S}' and action = 'location.view'`) !== "0",
+  page.text.slice(0, 200),
+);
+check("adresse absente des pages publiques", !(await browser().get(boutique)).html.includes(address));
+
 const guest = browser();
 page = await guest.get(fiche);
 check(

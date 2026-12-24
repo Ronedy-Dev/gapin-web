@@ -4,6 +4,7 @@ import { DecisionForm } from "@/components/equipe/decision-form";
 import { SanctionForm } from "@/components/equipe/moderation-forms";
 import { btn, chip, h1, h2, Notice, textLink } from "@/components/ui";
 import { day, equipe } from "@/i18n/equipe";
+import { staffLocation } from "@/server/location";
 import { identityDetails, sellerCard } from "@/server/review";
 import { requireStaff } from "@/server/staff";
 
@@ -24,9 +25,11 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
   const shop = await sellerCard(supabase, id);
   if (!shop) notFound();
   const can = (p: string) => staff.permissions.includes(p);
+  const query = await searchParams;
   // La pièce n'est déchiffrée que sur demande : chaque affichage laisse une trace
-  const shown = (await searchParams).piece === "1" && can("ids") && shop.identity;
+  const shown = query.piece === "1" && can("ids") && shop.identity;
   const identity = shown ? await identityDetails(supabase, id) : null;
+  const location = query.lieu === "1" && can("validate") ? await staffLocation(supabase, id) : null;
   const market = shop.market_id
     ? (await supabase.from("markets").select("name").eq("id", shop.market_id).maybeSingle()).data?.name
     : null;
@@ -47,6 +50,41 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
         <Info name={t.created}>{day(shop.created_at)}</Info>
         {shop.rejection_reason && <Info name={t.reason}>{shop.rejection_reason}</Info>}
       </dl>
+
+      {can("validate") && (
+        <section>
+          <h2 className={h2}>{t.location}</h2>
+          {location ? (
+            <dl className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
+              <Info name={t.address}>{location.address || t.none}</Info>
+              <Info name={t.position}>
+                {location.position ? (
+                  <>
+                    {location.position}{" "}
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${location.position.split(",")[0]}&mlon=${location.position.split(",")[1]}#map=18/${location.position.replace(",", "/")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={textLink}
+                    >
+                      {t.map}
+                    </a>
+                  </>
+                ) : (
+                  t.none
+                )}
+              </Info>
+            </dl>
+          ) : (
+            <div className="flex flex-col items-start gap-2">
+              <Link href={`/equipe/boutiques/${id}?lieu=1`} prefetch={false} className={btn.outline}>
+                {t.showLocation}
+              </Link>
+              <p className="text-sm text-ardoise">{t.traced}</p>
+            </div>
+          )}
+        </section>
+      )}
 
       <section>
         <h2 className={h2}>{t.identity}</h2>

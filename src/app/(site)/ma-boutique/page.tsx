@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
-import { SellerPage } from "@/components/seller-pages";
+import { NextStep, SellerPage } from "@/components/seller-pages";
 import { btn, chip, h2 } from "@/components/ui";
 import { t } from "@/i18n";
 import { firstDay, rating } from "@/lib/format";
@@ -120,13 +120,8 @@ async function Dashboard({ shop, searchParams }: { shop: MyShop } & Pick<PagePro
           {shop.shop_name}
           <span className={`${chip} border border-bleu`}>{status.label}</span>
         </p>
-        <p>{status.text}</p>
+        {shop.status === "verified" ? <p>{status.text}</p> : <NextStep shop={shop} />}
         {shop.rejectionReason && shop.status !== "verified" && <p>{s.reason(shop.rejectionReason)}</p>}
-        {(shop.status === "draft" || shop.status === "rejected") && (
-          <Link href="/ma-boutique/verification" className={btn.green}>
-            {s.verify}
-          </Link>
-        )}
         {shop.status === "verified" && (
           <Link href={`/b/${shop.slug}`} className={btn.navy}>
             {s.seeShop}

@@ -26,6 +26,11 @@ export default async function Layout({ children }: LayoutProps<"/equipe">) {
           <Link href="/equipe" prefetch={false} className={textLink}>
             {equipe.nav.queue}
           </Link>
+          {staff.permissions.includes("reports") && (
+            <Link href="/equipe/signalements" prefetch={false} className={textLink}>
+              {equipe.nav.reports}
+            </Link>
+          )}
           {staff.permissions.includes("team") && (
             <Link href="/equipe/membres" prefetch={false} className={textLink}>
               {equipe.nav.members}

@@ -64,7 +64,7 @@ const hashTarget = (p: Pick<Pending, "channel" | "target">) =>
 const hashIp = (ip: string | null) => (ip ? hashOf("ip", ip).toString("hex") : null);
 
 /** Revérifie TOUT à chaque envoi, même pour un renvoi : voie active, pays ouvert, limites. */
-export async function sendCode(p: Omit<Pending, "sentAt">): Promise<{ error: string } | { pending: Pending }> {
+async function allowCode(p: Omit<Pending, "sentAt">): Promise<{ error: string } | { ip: string | null }> {
   if (!(await platformStatus()).code_channels.includes(p.channel)) return { error: t.login.unavailable };
   const admin = adminClient();
   if (p.channel !== "email") {
@@ -74,7 +74,13 @@ export async function sendCode(p: Omit<Pending, "sentAt">): Promise<{ error: str
   }
   const ip = await clientIp();
   const pass = await admin.rpc("begin_code", { p_target: hashTarget(p), p_ip: hashIp(ip)!, p_channel: p.channel });
-  if (pass.error) return { error: message(pass.error.message) };
+  return pass.error ? { error: message(pass.error.message) } : { ip };
+}
+
+export async function sendCode(p: Omit<Pending, "sentAt">): Promise<{ error: string } | { pending: Pending }> {
+  const allowed = await allowCode(p);
+  if ("error" in allowed) return allowed;
+  const { ip } = allowed;
   const auth = authClient(ip).auth;
   const { error } = await (p.channel === "email"
     ? auth.signInWithOtp({ email: p.target })
@@ -82,13 +88,40 @@ export async function sendCode(p: Omit<Pending, "sentAt">): Promise<{ error: str
   return error ? { error: message(error.code) } : { pending: { ...p, sentAt: Date.now() } };
 }
 
+async function allowTry(p: Pick<Pending, "channel" | "target">): Promise<string | null> {
+  const ip = await clientIp();
+  const { data, error } = await adminClient().rpc("begin_verify", { p_target: hashTarget(p), p_ip: hashIp(ip)! });
+  if (error) return message(error.code);
+  return data ? null : message("too_many_attempts");
+}
+const verified = (p: Pick<Pending, "channel" | "target">) =>
+  adminClient().rpc("verify_ok", { p_target: hashTarget(p) });
+
+/*
+ * Ajout d'un numéro à un compte déjà connecté (ouvert par e-mail). Mêmes contrôles et mêmes limites que la
+ * connexion ; la demande part avec la session de l'utilisateur, et le numéro n'est lié qu'après le code.
+ */
+export async function sendPhoneCode(p: Omit<Pending, "sentAt">): Promise<{ error: string } | { pending: Pending }> {
+  const allowed = await allowCode(p);
+  if ("error" in allowed) return allowed;
+  const { error } = await (await cookieClient()).auth.updateUser({ phone: p.target });
+  return error ? { error: message(error.code) } : { pending: { ...p, sentAt: Date.now() } };
+}
+
+export async function verifyPhoneCode(p: Pending, token: string): Promise<{ error: string } | { ok: true }> {
+  const refusal = await allowTry(p);
+  if (refusal) return { error: refusal };
+  const { error } = await (await cookieClient()).auth.verifyOtp({ phone: p.target, token, type: "phone_change" });
+  if (error) return { error: message(error.code) };
+  await verified(p);
+  return { ok: true };
+}
+
 /** Vérifie le code puis dépose la session dans des cookies illisibles par JavaScript. */
 export async function verifyCode(p: Pending, token: string): Promise<{ error: string } | { userId: string }> {
+  const tooMany = await allowTry(p);
+  if (tooMany) return { error: tooMany };
   const ip = await clientIp();
-  const admin = adminClient();
-  const allowed = await admin.rpc("begin_verify", { p_target: hashTarget(p), p_ip: hashIp(ip)! });
-  if (allowed.error) return { error: message(allowed.error.code) };
-  if (!allowed.data) return { error: message("too_many_attempts") };
   const auth = authClient(ip).auth;
   const { data, error } = await (p.channel === "email"
     ? auth.verifyOtp({ email: p.target, token, type: "email" })
@@ -97,7 +130,7 @@ export async function verifyCode(p: Pending, token: string): Promise<{ error: st
     const refusal = ["account_blocked", "code_expired"].find((c) => error?.message.includes(c));
     return { error: message(refusal === "code_expired" ? "otp_expired" : (refusal ?? error?.code)) };
   }
-  await admin.rpc("verify_ok", { p_target: hashTarget(p) });
+  await verified(p);
   const set = await (await cookieClient()).auth.setSession(data.session);
   return set.error ? { error: message(set.error.code) } : { userId: data.session.user.id };
 }

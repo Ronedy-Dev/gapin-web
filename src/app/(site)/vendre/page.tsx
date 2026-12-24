@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { openShop } from "@/app/actions/seller";
+import { AddPhone } from "@/components/add-phone";
 import { SellLogin } from "@/components/sell-login";
 import { ActionForm } from "@/components/seller-forms";
 import { CategorySelect, field, hint } from "@/components/seller-pages";
@@ -13,6 +14,7 @@ import { inCountry } from "@/lib/format";
 import { platformStatus } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 import { categories } from "@/server/catalog";
+import { phoneStep } from "@/server/phone-pending";
 import { getSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Vendre sur Gapin" };
@@ -21,9 +23,9 @@ export const metadata: Metadata = { title: "Vendre sur Gapin" };
 async function Start() {
   const [session, status, { country }] = await Promise.all([getSession(), platformStatus(), currentCountry()]);
   if (session?.shop) redirect("/ma-boutique");
-  const byPhone = status.code_channels.some((c) => c !== "email");
+  const phoneChannels = status.code_channels.filter((c) => c !== "email");
   const phone = session?.login?.startsWith("+") ? session.login : null;
-  if (!phone && !byPhone) return <Notice>{t.sellPage.soon}</Notice>;
+  if (!phone && !phoneChannels.length) return <Notice>{t.sellPage.soon}</Notice>;
   if (!session) return <SellLogin />;
   if (!session.has_profile)
     return (
@@ -31,7 +33,8 @@ async function Start() {
         {t.sellPage.finishProfile}
       </Link>
     );
-  if (!phone) return <Notice>{t.sellPage.needPhone}</Notice>;
+  // Compte ouvert par e-mail : le numéro s'ajoute ici, puis la page montre le formulaire de la boutique
+  if (!phone) return <AddPhone channels={phoneChannels} initial={await phoneStep()} />;
   if (country.status !== "open") return <Notice>{t.sellPage.closed(inCountry(country.code, country.name))}</Notice>;
 
   const [markets, list] = await Promise.all([

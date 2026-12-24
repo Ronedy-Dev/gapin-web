@@ -74,7 +74,7 @@ export function LoginFlow({ options, initial = { step: "contact" }, intro, done,
 
 type StepProps = { state: LoginState; action: (form: FormData) => void; pending: boolean };
 
-function ContactStep({
+export function ContactStep({
   state,
   action,
   pending,
@@ -139,7 +139,7 @@ function ContactStep({
   );
 }
 
-function CodeStep({ state, action, pending, sms }: StepProps & { sms: boolean }) {
+export function CodeStep({ state, action, pending, sms }: StepProps & { sms: boolean }) {
   const [waiting, setWaiting] = useState(true); // évite de demander un second code trop tôt
   const form = useRef<HTMLFormElement>(null);
   const code = useRef<HTMLInputElement>(null);

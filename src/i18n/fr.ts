@@ -169,6 +169,8 @@ export const fr = {
       too_many_attempts: "Trop de codes faux. Réessayez dans 15 minutes.",
       otp_expired: "Ce code est faux ou a expiré. Vérifiez-le ou demandez un nouveau code.",
       account_blocked: "Ce compte est suspendu. Contactez Gapin.",
+      phone_exists:
+        "Ce numéro est déjà lié à un autre compte. Pour l’utiliser, déconnectez-vous puis connectez-vous avec ce numéro.",
     } as Record<string, string>,
     toSpace: "Aller à Mon espace",
     toShop: "Voir ma boutique",
@@ -262,16 +264,22 @@ export const fr = {
     text: "Ouvrez votre boutique, ajoutez vos produits, et les clients vous écrivent sur WhatsApp.",
     soon: "L’inscription vendeur ouvrira bientôt : la connexion par téléphone n’est pas encore disponible.",
     steps: [
-      "Connectez-vous avec votre numéro de téléphone.",
+      "Connectez-vous, avec un numéro de téléphone vérifié.",
       "Décrivez votre boutique et l’emplacement de votre étal.",
       "Envoyez votre pièce d’identité : Gapin vérifie chaque vendeur.",
       "Ajoutez vos produits, avec leurs photos.",
     ],
     login: "Se connecter avec mon numéro",
-    needPhone:
-      "Une boutique demande un compte ouvert avec un numéro de téléphone. Ce compte a été ouvert avec une adresse e-mail : déconnectez-vous depuis Mon espace, puis connectez-vous avec votre numéro.",
     finishProfile: "Terminer mon inscription",
     closed: (country: string) => `Les inscriptions de vendeurs ne sont pas encore ouvertes ${country}.`,
+  },
+  phone: {
+    title: "Mon numéro de téléphone",
+    intro:
+      "Ajoutez votre numéro à ce compte : il est demandé pour ouvrir une boutique, et sert aussi à vous connecter.",
+    current: (number: string) => `Numéro du compte : ${number}`,
+    added: "Numéro ajouté à votre compte.",
+    soon: "L’ajout d’un numéro ouvrira bientôt.",
   },
   seller: {
     title: "Ma boutique",

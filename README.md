@@ -60,7 +60,8 @@ car leur contrôle anti-robot est différent.
 ## Espace vendeur
 
 - Adresses : `/vendre` (ouvrir sa boutique), `/ma-boutique` (tableau de bord), `/ma-boutique/verification`, `/ma-boutique/profil`, `/ma-boutique/produits`.
-- Il faut un compte ouvert avec un numéro de téléphone. Tant que seule la voie `email` est active, `/vendre` annonce une ouverture prochaine.
+- Il faut un numéro de téléphone vérifié. Un compte ouvert par e-mail l’ajoute depuis `/vendre` ou Mon espace > Réglages (mêmes limites et anti-robot que la connexion). Un numéro déjà lié à un autre compte est refusé.
+- Tant que seule la voie `email` est active, `/vendre` annonce une ouverture prochaine.
 - **Pièces d'identité : envoi fermé en ligne** tant que les textes légaux et le test d'intrusion ne sont pas faits. Pour l'ouvrir : variable `IDENTITY_UPLOAD=on` chez l'hébergeur. En local, toujours ouvert.
 - Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket public `products`. Laisser `NEXT_PUBLIC_IMAGES_URL` vide.
 

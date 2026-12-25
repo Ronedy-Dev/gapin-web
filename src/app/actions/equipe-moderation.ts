@@ -90,3 +90,24 @@ export async function settleReports(_prev: Moderated, form: FormData): Promise<M
   refresh();
   return { done: t.settled };
 }
+
+const closeInput = z.object({ seller: z.guid(), name: z.string().max(80), reason: z.string().max(500) });
+
+/** Fermeture à la demande du vendeur : la base exige le droit, le nom exact et un motif. Sans retour. */
+export async function closeShop(_prev: Moderated, form: FormData): Promise<Moderated> {
+  const { supabase } = await requireStaff();
+  const input = closeInput.safeParse({
+    seller: field(form, "seller"),
+    name: field(form, "name"),
+    reason: field(form, "reason"),
+  });
+  if (!input.success) return { error: t.failed };
+  const { error } = await supabase.rpc("delete_seller", {
+    p_seller: input.data.seller,
+    p_confirm_name: input.data.name,
+    p_reason: input.data.reason,
+  });
+  if (error) return explain(error.message);
+  refresh();
+  return { done: equipe.close.done };
+}

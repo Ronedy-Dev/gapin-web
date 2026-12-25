@@ -164,6 +164,7 @@ function ContactReady({ p, size, onDone }: { p: P; size: string | null; onDone: 
       <button type="button" onClick={open} disabled={pending} className={btn.contact}>
         {pending ? t.contact.opening : t.contact.open}
       </button>
+      <p className="text-xs text-ardoise">{t.contact.notice}</p>
       <p className="text-xs text-ardoise">{t.contact.later}</p>
     </>
   );

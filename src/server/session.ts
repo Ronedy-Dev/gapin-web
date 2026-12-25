@@ -14,6 +14,7 @@ const schema = z.object({
   shop: z.object({ name: z.string(), slug: z.string(), status: z.string() }).nullable(),
   favorites: z.array(z.string()),
   follows: z.array(z.string()),
+  to_accept: z.array(z.enum(["terms", "seller_rules"])).default([]),
 });
 /** `space` : l’espace ouvert. Sans boutique, toujours client ; avec, vendeur tant que rien d’autre n’est choisi. */
 export type Session = z.infer<typeof schema> & { space: Space };

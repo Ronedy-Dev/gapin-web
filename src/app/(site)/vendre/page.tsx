@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { openShop } from "@/app/actions/seller";
 import { AddPhone } from "@/components/add-phone";
+import { ConsentCheck, ConsentText } from "@/components/consent";
 import { SellLogin } from "@/components/sell-login";
 import { SwitchSpace } from "@/components/switch-space";
 import { ActionForm } from "@/components/seller-forms";
@@ -94,6 +95,10 @@ async function Start() {
         <input name="whatsapp" type="tel" required maxLength={25} defaultValue={phone ?? ""} className={input} />
         <span className={hint}>{s.whatsappHint}</span>
       </label>
+      <input type="hidden" name="rulesVersion" value={status.seller_rules_version} />
+      <ConsentCheck name="sellerRules">
+        <ConsentText kind="seller_rules" />
+      </ConsentCheck>
     </ActionForm>
   );
 }

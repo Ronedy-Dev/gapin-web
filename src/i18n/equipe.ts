@@ -98,9 +98,19 @@ export const equipe = {
       own_shop: "Vous ne pouvez pas agir sur votre propre boutique.",
       own_report: "Vous ne pouvez pas traiter votre propre signalement.",
       not_allowed: "Refusé : ce droit ou ce pays ne vous est pas ouvert.",
+      confirmation_mismatch: "Le nom saisi n’est pas exactement celui de la boutique.",
       not_found: "Ce contenu n’existe plus. Classez le signalement sans suite.",
     } as Record<string, string>,
     failed: "L’action n’a pas abouti. Réessayez.",
+  },
+  close: {
+    title: "Fermer la boutique à la demande du vendeur",
+    help: "Retire la boutique et ses produits, libère le numéro WhatsApp et programme l’effacement des pièces à 90 jours. Impossible à annuler. Vérifiez d’abord que la demande vient bien du vendeur.",
+    name: (shop: string) => `Recopiez le nom exact : ${shop}`,
+    reason: "Motif (ex. demande du vendeur, reçue le…)",
+    submit: "Fermer définitivement",
+    done: "Boutique fermée.",
+    closed: "Fermée",
   },
   members: {
     title: "Membres de l’équipe",
@@ -214,6 +224,7 @@ export const equipe = {
       suspend: "Suspension",
       ban: "Bannissement",
       restore: "Rétablissement",
+      delete: "Fermeture",
     } as Record<string, string>,
   },
   decision: {

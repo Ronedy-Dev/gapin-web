@@ -143,7 +143,7 @@ const PRODUCTS = [
 const markets = must(await db.from("markets").select("id, slug"));
 const categories = must(await db.from("categories").select("id, slug"));
 const category = (slug) => categories.find((c) => c.slug === slug).id;
-const terms = must(await db.rpc("platform_status")).terms_version;
+const { terms_version: terms, seller_rules_version: rules } = must(await db.rpc("platform_status"));
 const ids = {};
 let made = 0;
 for (const [i, [key, [name, market, stall, hours, cat, since]]] of Object.entries(SHOPS).entries()) {
@@ -151,6 +151,7 @@ for (const [i, [key, [name, market, stall, hours, cat, since]]] of Object.entrie
   const phone = `+2410000000${i + 1}`;
   const { user } = must(await db.auth.admin.createUser({ phone: phone.slice(1), phone_confirm: true }));
   must(await db.from("profiles").insert({ id: user.id, first_name: "Démo", country_code: "GA", terms_version: terms }));
+  must(await db.rpc("record_consent", { p_user: user.id, p_kind: "seller_rules", p_version: rules }));
   const id = crypto.randomUUID();
   must(
     await db.rpc("create_my_shop", {

@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import type { Space } from "@/lib/space";
 import type { Channel } from "@/server/channels";
 import type { LoginState } from "./login-state";
+import { ConsentCheck, ConsentText } from "./consent";
 import { TurnstileWidget } from "./turnstile-widget";
 import { Alert, btn, input, label, quiet } from "./ui";
 
@@ -47,20 +48,9 @@ export function LoginFlow({ options, initial = { step: "contact" }, intro, space
           {t.login.firstNameHint}
         </p>
         <input type="hidden" name="termsVersion" value={termsVersion} />
-        <label className="flex min-h-11 items-start gap-3 text-sm leading-normal">
-          <input type="checkbox" name="terms" required className="mt-0.5 size-5 flex-none accent-bleu" />
-          <span>
-            {t.login.accept}{" "}
-            <a href="/infos/conditions" target="_blank" className="underline">
-              {t.login.termsLink}
-            </a>{" "}
-            {t.login.and}{" "}
-            <a href="/infos/confidentialite" target="_blank" className="underline">
-              {t.login.privacyLink}
-            </a>
-            .
-          </span>
-        </label>
+        <ConsentCheck name="terms">
+          <ConsentText kind="terms" />
+        </ConsentCheck>
         <Alert error={state.error} />
         <button name="intent" value="profile" disabled={pending} className={btn.primary}>
           {t.login.create}

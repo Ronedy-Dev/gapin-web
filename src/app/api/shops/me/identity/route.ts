@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireUser } from "@/server/auth";
+import { recordConsent } from "@/server/consent";
 import { encrypt, normalizeId } from "@/server/crypto";
 import { serverEnv } from "@/server/env";
 import { fileContext, hashOf, idNumberContext, sealText, toBytea } from "@/server/fields";
@@ -37,6 +38,11 @@ export const POST = handle(async (request: Request) => {
     idNumber: form.get("idNumber"),
     expiry: form.get("expiry") || undefined,
   });
+
+  // Version du texte d'accord affiché : enregistrée avant tout envoi de photo
+  const consent = form.get("consent");
+  if (typeof consent !== "string" || !consent) throw new ApiError(400, "consent_required");
+  await recordConsent(userId, "identity", consent);
 
   const sides = input.idType === "passport" ? ["front", "selfie"] : ["front", "back", "selfie"];
   const env = serverEnv();

@@ -41,4 +41,34 @@ export const infos: Record<string, { title: string; draft?: boolean; parts: { ti
       },
     ],
   },
+  "mentions-legales": {
+    title: "Mentions légales",
+    draft: true,
+    parts: [
+      {
+        title: "Texte en préparation",
+        text: "Les informations sur l’éditeur de Gapin seront publiées ici avant l’ouverture au public.",
+      },
+    ],
+  },
+  "regles-vendeurs": {
+    title: "Règles pour les vendeurs",
+    draft: true,
+    parts: [
+      {
+        title: "Texte en préparation",
+        text: "Les règles sur les boutiques, les produits et les avis seront publiées ici avant l’ouverture de Gapin au public.",
+      },
+    ],
+  },
+  cookies: {
+    title: "Cookies",
+    draft: true,
+    parts: [
+      {
+        title: "Texte en préparation",
+        text: "La liste des cookies utilisés par Gapin sera publiée ici avant l’ouverture au public.",
+      },
+    ],
+  },
 };

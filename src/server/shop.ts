@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { recordConsent } from "./consent";
 import { hashOf, sealText, toBytea, whatsappContext } from "./fields";
 import { ApiError, fromDb } from "./http";
 import { adminClient } from "./supabase-admin";
@@ -25,7 +26,8 @@ type NewShop = {
 };
 
 /** `userId` vient de la session vérifiée, jamais d'un formulaire : la fonction de base est réservée au serveur. */
-export async function createShop(userId: string, input: NewShop): Promise<string> {
+export async function createShop(userId: string, input: NewShop, rulesVersion: string): Promise<string> {
+  await recordConsent(userId, "seller_rules", rulesVersion); // la base refuse une boutique sans cet accord
   const id = randomUUID(); // choisi ici : le numéro chiffré est lié à cette boutique
   const { error } = await adminClient().rpc("create_my_shop", {
     p_user: userId,

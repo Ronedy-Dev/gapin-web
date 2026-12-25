@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ConsentBanner } from "@/components/consent-banner";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { Providers } from "@/components/providers";
@@ -28,6 +30,9 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         id="contenu"
         className="mx-auto w-full max-w-[1200px] flex-1 px-5 pb-10 has-[>[data-centre]]:flex has-[>[data-centre]]:flex-col has-[>[data-centre]]:justify-center"
       >
+        <Suspense>
+          <ConsentBanner />
+        </Suspense>
         {children}
       </main>
       <Footer />

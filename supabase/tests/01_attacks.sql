@@ -95,6 +95,15 @@ select t.deny('compte sans téléphone ni e-mail vérifié', 'profile_required',
 select t.deny('compte vérifié par e-mail seulement : téléphone exigé', 'phone_required', t.shop(:'e', 'Chez E', 'GA', 'c4', 'c4'));
 select t.deny('boutique dans un pays pas encore ouvert', 'country_closed', t.shop(:'v', 'Chez V', 'CM', 'a1', 'a1'));
 select t.deny('marché d''un autre pays', 'bad_market', format('select public.create_my_shop(%L, gen_random_uuid(), ''Chez V'', ''CI'', %L, null, ''\xa1'', decode(repeat(''a1'',32),''hex''), null)', :'v', :'ga_market'));
+select t.deny('boutique sans les règles vendeurs acceptées', 'consent_required', t.shop(:'v', 'Chez V', 'GA', 'a1', 'a1'));
+select t.deny('accord sur une version périmée', 'consent_outdated', format('select public.record_consent(%L, ''seller_rules'', ''vieille'')', :'v'));
+select t.deny('texte inconnu', 'consent_outdated', format('select public.record_consent(%L, ''autre'', ''brouillon'')', :'v'));
+set local role authenticated; select t.login(:'v');
+select t.deny('s''inventer un accord sans le serveur', '42501', format('select public.record_consent(%L, ''seller_rules'', ''brouillon'')', :'v'));
+select t.deny('lire le registre des accords', '42501', 'select * from private.consents');
+set local role service_role; select t.login(null);
+select t.ok('V accepte les règles vendeurs', format('select public.record_consent(%L, ''seller_rules'', ''brouillon'')', :'v'));
+select t.ok('W aussi', format('select public.record_consent(%L, ''seller_rules'', ''brouillon'')', :'w'));
 select t.ok('V ouvre sa boutique', t.shop(:'v', 'Chez V', 'GA', 'a1', 'a1'));
 select t.deny('deuxième boutique pour V', '.', t.shop(:'v', 'Encore V', 'GA', 'a2', 'a2'));
 select t.deny('même WhatsApp pour une autre boutique', 'whatsapp_taken', t.shop(:'w', 'Chez W', 'CI', 'a1', 'a1'));
@@ -115,6 +124,9 @@ select t.deny('pièce expirée', 'expired_document', t.idcard(:'v', :'sv', '\xaa
 reset role; update public.countries set accepted_id_types = '{passport}' where code = 'CI';
 set local role service_role;
 select t.deny('type de pièce refusé par le pays', 'id_type_refused', t.idcard(:'w', :'sw', '\xbb', 'cni'));
+select t.deny('pièce sans accord du vendeur', 'consent_required', t.idcard(:'v', :'sv', '\xaa'));
+select t.ok('V accepte la vérification', format('select public.record_consent(%L, ''identity'', ''brouillon'')', :'v'));
+select t.ok('W aussi (pièce)', format('select public.record_consent(%L, ''identity'', ''brouillon'')', :'w'));
 select t.ok('V envoie sa pièce', t.idcard(:'v', :'sv', '\xaa'));
 select t.deny('la même pièce pour une autre boutique', '.', t.idcard(:'w', :'sw', '\xaa', 'passport'));
 select t.ok('W envoie sa pièce', t.idcard(:'w', :'sw', '\xbb', 'passport'));
@@ -376,6 +388,7 @@ select t.eq('son compte est bloqué', format('select status from public.profiles
 set local role service_role; select t.login(null);
 select t.deny('le banni ne se réactive pas', 'not_allowed', format($q$select public.change_shop_identity(%L,'Retour',null,null,null)$q$, :'v'));
 select t.deny('son WhatsApp ne sert plus à personne', 'not_allowed', t.shop(:'c', 'Prête-nom', 'GA', 'd4', 'd4'));
+select public.record_consent(:'c', 'seller_rules', 'brouillon');
 select t.ok('C ouvre une boutique', t.shop(:'c', 'Chez C', 'GA', 'e5', 'e5'));
 select t.deny('sa pièce non plus', 'not_allowed', t.idcard(:'c', (select id::text from public.sellers where shop_name = 'Chez C'), '\xaa'));
 
@@ -490,6 +503,7 @@ select t.eq('hors liste', 'select public.my_test_account()::text', 'false');
 select t.deny('s''inscrire soi-même sur la liste', '42501', $q$update private.platform_settings set value = '["essai@gapin.test"]' where key = 'test_accounts'$q$);
 reset role;
 update private.platform_settings set value = '["essai@gapin.test"]' where key = 'test_accounts';
+select public.record_consent(:'essai', 'seller_rules', 'brouillon');
 set local role authenticated; select t.login(:'essai');
 select t.eq('compte d''essai reconnu', 'select public.my_test_account()::text', 'true');
 set local role service_role;
@@ -503,6 +517,43 @@ select t.deny('et ne revient pas sans téléphone', 'phone_required', $q$update 
 reset role;
 update private.platform_settings set value = '[]' where key = 'test_accounts';
 
+-- 11 ter. Versions des textes, durées d'effacement, export ----------------------------------
+reset role;
+insert into auth.users (id, email, email_confirmed_at, last_sign_in_at) values ('00000000-0000-4000-8000-0000000000f1', 'duree@gapin.test', now(), now());
+insert into auth.sessions (id, user_id, created_at, updated_at) values (gen_random_uuid(), '00000000-0000-4000-8000-0000000000f1', now(), now());
+insert into public.profiles (id, first_name, country_code, terms_version) values ('00000000-0000-4000-8000-0000000000f1', 'Durée', 'GA', 'brouillon');
+select t.eq('l''inscription entre au registre', $q$select count(*) from private.consents where user_id = '00000000-0000-4000-8000-0000000000f1' and kind = 'terms'$q$, '1');
+set local role authenticated; select t.login('00000000-0000-4000-8000-0000000000f1');
+select t.eq('rien à accepter', $q$select (public.my_session()->'to_accept')::text$q$, '[]');
+reset role;
+update private.platform_settings set value = '"v2"' where key = 'terms_version';
+set local role authenticated; select t.login('00000000-0000-4000-8000-0000000000f1');
+select t.eq('nouvelle version : à accepter de nouveau', $q$select (public.my_session()->'to_accept')::text$q$, '["terms"]');
+set local role service_role; select t.login(null);
+select t.ok('il accepte', $q$select public.record_consent('00000000-0000-4000-8000-0000000000f1', 'terms', 'v2')$q$);
+reset role;
+select t.eq('version et date gardées sur le profil', $q$select terms_version from public.profiles where id = '00000000-0000-4000-8000-0000000000f1'$q$, 'v2');
+select t.eq('les deux accords sont conservés', $q$select count(*) from private.consents where user_id = '00000000-0000-4000-8000-0000000000f1'$q$, '2');
+
+insert into public.contacts (client_id, seller_id, created_at)
+  select '00000000-0000-4000-8000-0000000000f1', id, d from public.sellers, unnest(array[now() - interval '13 months', now() - interval '11 months']) d
+  where shop_name = 'Essai';
+insert into public.reports (reporter_id, target_type, target_id, reason_id, comment, status, handled_at)
+  select '00000000-0000-4000-8000-0000000000f1', 'seller', id, (select min(id) from public.report_reasons), 'mon numéro', 'closed', now() - interval '13 months'
+  from public.sellers where shop_name = 'Essai';
+insert into private.blacklist (kind, value_hmac, reason, created_by, created_at)
+  values ('phone', decode(repeat('f1',32),'hex'), 'ancien', gen_random_uuid(), now() - interval '6 years'),
+         ('phone', decode(repeat('f2',32),'hex'), 'récent', gen_random_uuid(), now() - interval '4 years');
+set local role service_role;
+select t.ok('ménage', 'select public.housekeeping()');
+reset role;
+select t.eq('contact de plus de 12 mois anonymisé, le récent reste', $q$select count(*) from public.contacts where client_id = '00000000-0000-4000-8000-0000000000f1'$q$, '1');
+select t.eq('signalement clos depuis 12 mois : sans auteur ni commentaire', $q$select count(*) from public.reports where comment = 'mon numéro' or reporter_id = '00000000-0000-4000-8000-0000000000f1'$q$, '0');
+select t.eq('banni depuis plus de 5 ans : effacé, l''autre reste', $q$select string_agg(reason, ',') from private.blacklist where value_hmac in (decode(repeat('f1',32),'hex'), decode(repeat('f2',32),'hex'))$q$, 'récent');
+set local role authenticated; select t.login(:'essai');
+select t.eq('export : la boutique y est', $q$select public.export_my_data()->'boutique'->>'nom'$q$, 'Essai');
+select t.eq('export : les accords y sont', $q$select (jsonb_array_length(public.export_my_data()->'accords') > 0)::text$q$, 'true');
+
 -- 12. Contrôles généraux --------------------------------------------------------------------
 set local role authenticated; select t.login(:'e');
 select t.deny('liste de purge', '42501', 'select * from public.identities_to_purge()');
@@ -511,7 +562,7 @@ select t.deny('demander un code sans le serveur', '42501', $q$select public.begi
 reset role;
 select t.eq('aucun numéro, adresse ou GPS en clair côté privé', $q$select count(*) from information_schema.columns where table_schema='private' and column_name in ('whatsapp_number','phone','address','lat','lng','id_number')$q$, '0');
 select t.eq('toutes les tables sont verrouillées', $q$select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private') and c.relkind='r' and not c.relrowsecurity$q$, '0');
-select t.eq('37 tables du cahier + 1 table de compteurs', $q$select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private') and c.relkind='r'$q$, '38');
+select t.eq('37 tables du cahier + compteurs + accords', $q$select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private') and c.relkind='r'$q$, '39');
 select t.eq('aucune fonction privilégiée exposée', $q$select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef$q$, '0');
 select t.eq('aucune fonction ouverte au public par défaut', $q$select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)$q$, '0');
 rollback;

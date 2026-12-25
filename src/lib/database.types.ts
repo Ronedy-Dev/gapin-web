@@ -1020,6 +1020,7 @@ export type Database = {
       register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       remove_push_token: { Args: { p_token: string }; Returns: undefined };
       reopen_my_account: { Args: Record<PropertyKey, never>; Returns: boolean };
+      record_consent: { Args: { p_kind: string; p_user: string; p_version: string }; Returns: undefined };
       reply_review: { Args: { p_reply: string; p_review: string }; Returns: undefined };
       reset_staff_access: { Args: { p_user: string }; Returns: undefined };
       save_category: {

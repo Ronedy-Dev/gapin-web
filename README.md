@@ -89,6 +89,8 @@ Un seul compte, deux espaces étanches. L’espace est déduit du compte à la c
 
 Limite : les appels avec jeton `Bearer` (futures applis mobiles) ne sont pas concernés.
 
+Actions sensibles : supprimer son compte ou changer le numéro WhatsApp d’une boutique demande un nouveau code, envoyé au contact de connexion du compte (`src/server/confirm.ts`), y compris par l’API. Pour la suppression, la base exige en plus un code de moins de 10 minutes.
+
 ## Équipe et droits
 
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.

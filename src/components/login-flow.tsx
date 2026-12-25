@@ -5,6 +5,7 @@ import { login } from "@/app/actions/login";
 import { t } from "@/i18n";
 import type { Space } from "@/lib/space";
 import type { Channel } from "@/server/channels";
+import { CodeInput } from "./code-input";
 import type { LoginState } from "./login-state";
 import { ConsentCheck, ConsentText } from "./consent";
 import { TurnstileWidget } from "./turnstile-widget";
@@ -170,18 +171,7 @@ export function CodeStep({ state, action, pending, sms }: StepProps & { sms: boo
         <label htmlFor="code" className={label}>
           {t.login.code}
         </label>
-        <input
-          ref={code}
-          id="code"
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="\d{6}"
-          maxLength={6}
-          required
-          aria-invalid={state.error ? true : undefined}
-          className={`${input} font-titre text-[22px] font-semibold tracking-[0.2em]`}
-        />
+        <CodeInput ref={code} id="code" required aria-invalid={state.error ? true : undefined} />
         <Alert error={state.error} info={state.info} />
         <button disabled={pending} className={btn.primary}>
           {pending ? t.login.checking : t.login.validate}

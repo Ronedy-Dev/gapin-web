@@ -741,11 +741,24 @@ expect("cookie + notre origine", await asWeb(APP), 200);
 expect("cookie + autre origine refusé", await asWeb("https://evil.test"), 403);
 expect("cookie + requête inter-sites refusée", await asWeb(APP, { "sec-fetch-site": "cross-site" }), 403);
 
-expect(
-  "changement de numéro",
-  await api("/api/shops/me", { token: V, method: "PATCH", json: { whatsapp: P(3) } }),
-  200,
+// Nouveau numéro WhatsApp : la session ouverte ne suffit pas, un code est envoyé au compte
+const renumber = (code) =>
+  api("/api/shops/me", { token: V, method: "PATCH", json: { whatsapp: P(3), ...(code ? { code } : {}) } });
+const shopNumber = () => sql(`select encode(whatsapp_hmac,'hex') from private.seller_private where seller_id='${id}'`);
+const oldNumber = shopNumber();
+sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
+     where id = '${vendor.user.id}'`);
+const asked = await renumber();
+check(
+  "changement de numéro : code demandé",
+  asked.status === 403 && asked.body.error === "code_required",
+  JSON.stringify(asked.body),
 );
+await pause(300);
+const wrong = await renumber("000000");
+check("changement de numéro : code faux refusé", wrong.body.error === "code_refused" && shopNumber() === oldNumber);
+expect("changement de numéro avec le code", await renumber(sentCodes(P(1)).at(-1)?.code), 200);
+check("numéro changé", shopNumber() !== oldNumber);
 expect("boutique retirée jusqu'à revérification", await api("/api/contact", { token: C, json: { sellerId: id } }), 404);
 
 expect("bannissement", await api(decide, { token: mod.aal2, json: { decision: "banned", reason: "Arnaque" } }), 200);
@@ -1001,6 +1014,36 @@ check(
   "retour à la boutique, toujours sans code",
   page.text.includes(shopName) && sentCodes(P(0)).length === codesBefore,
 );
+// Le formulaire de la boutique : un nouveau numéro WhatsApp attend le code envoyé au vendeur
+const numberOf = () => sql(`select encode(whatsapp_hmac,'hex') from private.seller_private where seller_id='${S}'`);
+const webNumber = numberOf();
+const newNumber = (code) => {
+  const form = new FormData();
+  form.set("name", shopName);
+  form.set("marketId", "");
+  form.set("whatsapp", P(4));
+  form.set("code", code);
+  return sellerWeb.act("saveIdentity", [form]);
+};
+sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
+     where id = '${seller.user.id}'`);
+done = await newNumber("");
+check("boutique : code demandé avant de changer le numéro", !!done.value?.confirm, done.reply.slice(0, 300));
+check("boutique : rien ne change sans le code", numberOf() === webNumber);
+await pause(300);
+done = await newNumber("000000");
+check("boutique : code faux refusé", !!done.value?.error && numberOf() === webNumber, done.reply.slice(0, 300));
+done = await newNumber(sentCodes(P(0)).at(-1)?.code);
+check(
+  "boutique : numéro changé avec le code",
+  done.value?.ok === true && numberOf() !== webNumber,
+  done.reply.slice(0, 300),
+);
+check(
+  "boutique : la session reste ouverte côté vendeur",
+  (await sellerWeb.get("/ma-boutique")).text.includes(shopName),
+);
+sql(`update public.sellers set status = 'verified' where id = '${S}'`);
 await site.act("switchSpace", ["seller"]);
 check("client sans boutique : pas d'espace vendeur", !(await site.get("/ma-boutique")).html.includes(shopName));
 const passerby = browser();
@@ -1058,7 +1101,15 @@ page = await site.get("/mon-espace");
 check("accord donné : plus de demande", !page.html.includes('name="terms_version"'));
 sql(`update private.platform_settings set value = '"brouillon"' where key = 'terms_version'`);
 
-done = await site.act("closeAccount", []);
+sql(`update auth.users set confirmation_sent_at = now() - interval '2 minutes', recovery_sent_at = now() - interval '2 minutes'
+     where phone = '${digits(P(9))}'`);
+sql(`delete from private.rate_limits`);
+done = await site.act("closeAccount", [""]);
+check("suppression : un code est demandé", !!done.value?.confirm && !done.value.ok, done.reply.slice(0, 300));
+await pause(300);
+done = await site.act("closeAccount", ["000000"]);
+check("suppression : code faux refusé", !!done.value?.error && !done.value.ok, done.reply.slice(0, 300));
+done = await site.act("closeAccount", [sentCodes(P(9)).at(-1)?.code]);
 check("compte fermé", done.value?.ok === true, done.reply.slice(0, 300));
 page = await site.get("/mon-espace");
 check("compte fermé : déconnecté", !page.text.includes("Ana"));

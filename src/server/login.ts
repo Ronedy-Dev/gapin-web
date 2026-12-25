@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type Session } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
@@ -118,8 +118,8 @@ export async function verifyPhoneCode(p: Pending, token: string): Promise<{ erro
   return { ok: true };
 }
 
-/** Vérifie le code puis dépose la session dans des cookies illisibles par JavaScript. */
-export async function verifyCode(p: Pending, token: string): Promise<{ error: string } | { userId: string }> {
+/** Vérifie le code et rend la session obtenue, sans la déposer nulle part. */
+export async function verifyCode(p: Pending, token: string): Promise<{ error: string } | { session: Session }> {
   const tooMany = await allowTry(p);
   if (tooMany) return { error: tooMany };
   const ip = await clientIp();
@@ -132,6 +132,11 @@ export async function verifyCode(p: Pending, token: string): Promise<{ error: st
     return { error: message(refusal === "code_expired" ? "otp_expired" : (refusal ?? error?.code)) };
   }
   await verified(p);
-  const set = await (await cookieClient()).auth.setSession(data.session);
-  return set.error ? { error: message(set.error.code) } : { userId: data.session.user.id };
+  return { session: data.session };
+}
+
+/** Connexion : dépose la session dans des cookies illisibles par JavaScript. */
+export async function openSession(session: Session): Promise<{ error: string } | { ok: true }> {
+  const set = await (await cookieClient()).auth.setSession(session);
+  return set.error ? { error: message(set.error.code) } : { ok: true };
 }

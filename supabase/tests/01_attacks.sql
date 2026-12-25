@@ -41,6 +41,11 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', aal, 'session_id', sid,
     'amr', json_build_array(json_build_object('method', method, 'timestamp', extract(epoch from now())::int)))::text, true);
 end $$;
+create function t.aged(u text, method text, age int) returns void language plpgsql security definer as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated',
+    'amr', json_build_array(json_build_object('method', method, 'timestamp', extract(epoch from now())::int - age)))::text, true);
+end $$;
 create function t.staff(u text) returns void language sql as $$ select t.login(u, 'aal2', 'password') $$;
 grant execute on all functions in schema t to public;
 
@@ -460,6 +465,12 @@ insert into auth.users (id, email, email_confirmed_at, last_sign_in_at) values (
 insert into auth.sessions (id, user_id, created_at, updated_at) values (gen_random_uuid(), :'n2', now(), now());
 insert into public.profiles (id, first_name, country_code, terms_version) values (:'n2', 'Part', 'GA', 'brouillon');
 set local role authenticated; select t.login(:'n2');
+-- Un jeton volé ou un téléphone resté ouvert ne suffit pas : il faut un code saisi depuis moins de 10 minutes
+select t.aged(:'n2', 'otp', 601);
+select t.deny('fermer son compte avec un code ancien', 'code_required', 'select public.close_my_account()');
+select t.aged(:'n2', 'password', 0);
+select t.deny('fermer son compte sans code', 'code_required', 'select public.close_my_account()');
+select t.login(:'n2');
 select t.ok('fermer son compte', 'select public.close_my_account()');
 select t.deny('compte fermé : plus de contact', '.', format('select * from public.contact_seller(%L)', :'sw'));
 select t.eq('compte fermé : session sans profil', $q$select public.my_session()->>'has_profile'$q$, 'false');

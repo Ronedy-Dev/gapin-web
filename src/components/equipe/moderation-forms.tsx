@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { sanction, settleReports, type Moderated } from "@/app/actions/equipe-moderation";
+import { closeShop, sanction, settleReports, type Moderated } from "@/app/actions/equipe-moderation";
 import { equipe } from "@/i18n/equipe";
 import { Alert, btn, input, label } from "../ui";
 
@@ -90,6 +90,29 @@ export function ReportForm({
           {t.dismiss}
         </button>
       </div>
+      <Alert error={state.error} info={state.done} />
+    </form>
+  );
+}
+
+export function CloseShopForm({ seller, name }: { seller: string; name: string }) {
+  const [state, action, pending] = useActionState(closeShop, {} as Moderated);
+  const c = equipe.close;
+  return (
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex max-w-[520px] flex-col gap-3">
+      <input type="hidden" name="seller" value={seller} />
+      <p className="text-sm leading-normal text-ardoise">{c.help}</p>
+      <label className={`flex flex-col gap-1.5 ${label}`}>
+        {c.name(name)}
+        <input name="name" required autoComplete="off" className={input} />
+      </label>
+      <label className={`flex flex-col gap-1.5 ${label}`}>
+        {c.reason}
+        <input name="reason" required minLength={3} maxLength={500} className={input} />
+      </label>
+      <button disabled={pending} className={btn.danger}>
+        {c.submit}
+      </button>
       <Alert error={state.error} info={state.done} />
     </form>
   );

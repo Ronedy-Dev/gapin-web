@@ -70,6 +70,7 @@ export function RateButton({ productId, about }: { productId: string; about: str
             placeholder={t.rate.commentHint}
             className={`${input} h-auto py-2.5`}
           />
+          <p className="text-xs text-ardoise">{t.rate.public}</p>
           <button disabled={pending} className={btn.primary}>
             {t.rate.send}
           </button>

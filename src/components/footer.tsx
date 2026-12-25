@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { t } from "@/i18n";
+import { contactLinks } from "@/lib/contact";
 import { getSession } from "@/server/session";
 import { SwitchSpace } from "./switch-space";
 import { Logo } from "./ui";
@@ -28,6 +29,10 @@ const columns = [
       ["/infos/aide", t.footer.help],
       ["/infos/conditions", t.footer.terms],
       ["/infos/confidentialite", t.footer.privacy],
+      ["/infos/regles-vendeurs", t.footer.sellerRules],
+      ["/infos/cookies", t.footer.cookies],
+      ["/infos/mentions-legales", t.footer.legal],
+      ...contactLinks,
     ],
   },
 ];

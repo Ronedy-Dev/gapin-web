@@ -86,7 +86,8 @@ export async function openShop(form: FormData): Promise<SellerResult> {
         categoryId: text(form, "categoryId"),
       });
     const whatsapp = await whatsappNumber(text(form, "whatsapp"), country.code);
-    await createShop(userId, { ...input, country: country.code, whatsapp });
+    if (form.get("sellerRules") !== "on") throw new ApiError(400, "consent_required");
+    await createShop(userId, { ...input, country: country.code, whatsapp }, text(form, "rulesVersion"));
     await markSpace("seller"); // boutique ouverte dans cette session : pas de second code
     return { ok: true, to: "/ma-boutique/verification" };
   });

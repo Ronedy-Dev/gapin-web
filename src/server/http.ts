@@ -39,6 +39,8 @@ const DB_ERRORS: Record<string, number> = {
   reason_required: 400,
   confirmation_mismatch: 400,
   terms_required: 400,
+  consent_required: 400,
+  consent_outdated: 409,
   id_type_refused: 400,
   expired_document: 400,
   channel_unavailable: 400,

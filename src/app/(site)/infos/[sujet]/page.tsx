@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Crumbs, h1 } from "@/components/ui";
+import { t } from "@/i18n";
 import { infos } from "@/i18n/infos.fr";
+import { contactLinks } from "@/lib/contact";
 
 type Props = PageProps<"/infos/[sujet]">;
 export const generateStaticParams = () => Object.keys(infos).map((sujet) => ({ sujet }));
@@ -30,6 +32,18 @@ export default async function Page({ params }: Props) {
             <p className="leading-normal">{p.text}</p>
           </section>
         ))}
+        {(page === infos.aide || page === infos["mentions-legales"]) && contactLinks.length > 0 && (
+          <section>
+            <h2 className="mb-1 font-titre text-lg font-semibold">{t.contactUs}</h2>
+            {contactLinks.map(([href, name]) => (
+              <p key={href}>
+                <a href={href} className="underline">
+                  {name}
+                </a>
+              </p>
+            ))}
+          </section>
+        )}
       </div>
     </>
   );

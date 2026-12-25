@@ -11,9 +11,11 @@ const body = z.strictObject({
   stallLocation: z.string().trim().max(200).nullish(),
   whatsapp: phoneE164,
   categoryId: z.uuid().nullish(),
+  sellerRules: z.string().max(30), // version des règles vendeurs affichée et acceptée
 });
 
 export const POST = handle(async (request: Request) => {
   const { userId } = await requireUser(request);
-  return json({ id: await createShop(userId, await readJson(request, body)) }, 201);
+  const { sellerRules, ...shop } = await readJson(request, body);
+  return json({ id: await createShop(userId, shop, sellerRules) }, 201);
 });

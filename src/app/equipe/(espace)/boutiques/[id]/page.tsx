@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DecisionForm } from "@/components/equipe/decision-form";
-import { SanctionForm } from "@/components/equipe/moderation-forms";
+import { CloseShopForm, SanctionForm } from "@/components/equipe/moderation-forms";
 import { btn, chip, h1, h2, Notice, textLink } from "@/components/ui";
 import { day, equipe } from "@/i18n/equipe";
 import { staffLocation } from "@/server/location";
@@ -40,7 +40,7 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
       </Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className={h1}>{shop.shop_name}</h1>
-        <span className={`${chip} bg-brume`}>{t.status[shop.status]}</span>
+        <span className={`${chip} bg-brume`}>{shop.deleted_at ? equipe.close.closed : t.status[shop.status]}</span>
       </div>
       {shop.phone_verified === false && <Notice>{t.testShop}</Notice>}
       <dl className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
@@ -131,14 +131,14 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
         )}
       </section>
 
-      {shop.status === "pending" && can("validate") && (
+      {!shop.deleted_at && shop.status === "pending" && can("validate") && (
         <section>
           <h2 className={h2}>{equipe.decision.title}</h2>
           <DecisionForm seller={id} seen={shop.updated_at} canApprove={identity !== null} />
         </section>
       )}
 
-      {(can("suspend") || can("reports") || (can("validate") && shop.status === "verified")) && (
+      {!shop.deleted_at && (can("suspend") || can("reports") || (can("validate") && shop.status === "verified")) && (
         <section>
           <h2 className={h2}>{equipe.moderation.section}</h2>
           {shop.reports_open > 0 && can("reports") && (
@@ -148,6 +148,13 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
           )}
           <SanctionForm seller={id} status={shop.status} can={staff.permissions} />
         </section>
+      )}
+
+      {can("del") && !shop.deleted_at && (
+        <details>
+          <summary className={`${h2} cursor-pointer`}>{equipe.close.title}</summary>
+          <CloseShopForm seller={id} name={shop.shop_name} />
+        </details>
       )}
 
       {shop.history.length > 0 && (

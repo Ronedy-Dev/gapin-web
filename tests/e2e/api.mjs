@@ -306,7 +306,7 @@ const vendor = await phoneLogin(P(1));
 const buyer = await phoneLogin(P(2));
 const V = vendor.access_token;
 const C = buyer.access_token;
-const shop = { name: "Chez Test", country: "GA", whatsapp: P(1) };
+const shop = { name: "Chez Test", country: "GA", whatsapp: P(1), sellerRules: "brouillon" };
 
 expect("sans profil : refusé", await api("/api/shops", { token: V, json: shop }), 403);
 for (const [token, id] of [
@@ -343,6 +343,12 @@ expect("jeton falsifié refusé", await api("/api/shops", { token: "x.y.z", json
 expect("champ inconnu refusé", await api("/api/shops", { token: V, json: { ...shop, status: "verified" } }), 400);
 const created = await api("/api/shops", { token: V, json: shop });
 expect("création de boutique", created, 201);
+const exported = await api("/api/moi/export", { token: V, method: "GET" });
+check(
+  "export : la boutique avec son numéro",
+  exported.body.boutique?.whatsapp === P(1),
+  JSON.stringify(exported.body.boutique),
+);
 const id = created.body.id;
 const taken = await api("/api/shops", { token: C, json: { ...shop, name: "Copie" } });
 check(
@@ -370,7 +376,8 @@ const photo = await sharp({ create: { width: 800, height: 500, channels: 3, back
   .toBuffer();
 function identity(extra = {}) {
   const form = new FormData();
-  for (const [k, v] of Object.entries({ idType: "cni", idNumber: `GA-${run} 456`, ...extra })) form.set(k, v);
+  for (const [k, v] of Object.entries({ idType: "cni", idNumber: `GA-${run} 456`, consent: "brouillon", ...extra }))
+    form.set(k, v);
   for (const side of ["front", "back", "selfie"]) form.set(side, new Blob([photo], { type: "image/jpeg" }), "p.jpg");
   return form;
 }
@@ -381,6 +388,16 @@ expect("client sans boutique refusé", await api("/api/shops/me/identity", { tok
 const big = identity();
 big.set("front", new Blob([Buffer.alloc(4_500_000)]), "p.jpg");
 expect("envoi trop lourd refusé", await api("/api/shops/me/identity", { token: V, form: big }), 413);
+expect(
+  "pièce sans accord refusée",
+  await api("/api/shops/me/identity", { token: V, form: identity({ consent: "" }) }),
+  400,
+);
+expect(
+  "accord périmé refusé",
+  await api("/api/shops/me/identity", { token: V, form: identity({ consent: "vieille" }) }),
+  409,
+);
 expect("envoi de la pièce", await api("/api/shops/me/identity", { token: V, form: identity() }), 201);
 expect("second envoi refusé", await api("/api/shops/me/identity", { token: V, form: identity() }), 409);
 const files = async () => (await admin.storage.from("identities").list(id)).data.map((f) => f.name);
@@ -754,7 +771,14 @@ const market = sql("select id from public.markets where slug = 'mont-bouet'");
 const shopName = `Baskets Essai ${run}`;
 const opened2 = await api("/api/shops", {
   token: seller.access_token,
-  json: { name: shopName, country: "GA", marketId: market, stallLocation: "allée 4, étal 27", whatsapp: P(0) },
+  json: {
+    name: shopName,
+    country: "GA",
+    marketId: market,
+    stallLocation: "allée 4, étal 27",
+    whatsapp: P(0),
+    sellerRules: "brouillon",
+  },
 });
 expect("boutique d'essai créée", opened2, 201);
 const S = opened2.body.id;
@@ -1020,6 +1044,20 @@ check(
   page.text.slice(0, 200),
 );
 site.jar.set("gapin_pays", "GA");
+
+// --- Un texte change : on le redemande ---------------------------------------------------------
+sql(`update private.platform_settings set value = '"essai-v2"' where key = 'terms_version'`);
+page = await site.get("/mon-espace");
+check("nouvelle version : accord redemandé", page.html.includes('name="terms_version"'), page.text.slice(0, 200));
+const consent = new FormData();
+consent.set("terms", "on");
+consent.set("terms_version", "essai-v2");
+done = await site.act("acceptTexts", [consent]);
+check("accord enregistré", done.value?.ok === true, done.reply.slice(0, 300));
+page = await site.get("/mon-espace");
+check("accord donné : plus de demande", !page.html.includes('name="terms_version"'));
+sql(`update private.platform_settings set value = '"brouillon"' where key = 'terms_version'`);
+
 done = await site.act("closeAccount", []);
 check("compte fermé", done.value?.ok === true, done.reply.slice(0, 300));
 page = await site.get("/mon-espace");

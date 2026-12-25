@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { errorText, t } from "@/i18n";
 import { compress } from "./compress";
+import { ConsentCheck } from "./consent";
 import { useApp } from "./providers";
 import { Alert, btn, input, label } from "./ui";
 
 /** Envoi à la même route que les futures applis : les images sont chiffrées par le serveur, jamais publiées. */
-export function IdentityForm({ types }: { types: string[] }) {
+export function IdentityForm({ types, consentVersion }: { types: string[]; consentVersion: string }) {
   const router = useRouter();
   const { toast } = useApp();
   const [type, setType] = useState(types[0]);
@@ -24,6 +25,7 @@ export function IdentityForm({ types }: { types: string[] }) {
         e.preventDefault();
         const element = e.currentTarget;
         const form = new FormData(element);
+        form.set("consent", consentVersion); // la case est obligatoire : on envoie la version acceptée
         start(async () => {
           setError(undefined);
           try {
@@ -88,6 +90,20 @@ export function IdentityForm({ types }: { types: string[] }) {
           />
         </label>
       ))}
+      <section aria-labelledby="accord-piece" className="rounded-2xl bg-nuage p-4 text-sm leading-normal">
+        <h2 id="accord-piece" className="mb-2 font-titre text-base font-semibold">
+          {t.consent.identity.title}
+        </h2>
+        <dl className="mb-3 flex flex-col gap-1.5">
+          {t.consent.identity.points.map(([question, answer]) => (
+            <div key={question}>
+              <dt className="inline font-semibold">{question} </dt>
+              <dd className="inline">{answer}</dd>
+            </div>
+          ))}
+        </dl>
+        <ConsentCheck name="consent">{t.consent.identity.agree}</ConsentCheck>
+      </section>
       <Alert error={error} />
       <button disabled={pending} className={btn.primary}>
         {pending ? t.seller.sending : v.send}

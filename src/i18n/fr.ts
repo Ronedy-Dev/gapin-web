@@ -288,6 +288,7 @@ export const fr = {
     logout: "Se déconnecter",
     loggedOut: "Vous êtes déconnecté.",
     removeTitle: "Supprimer votre compte ?",
+    getCode: "Recevoir un code",
     removeText:
       "Vos favoris, vos contacts et votre profil seront supprimés. Vos avis resteront, sans votre prénom. Vous avez 30 jours pour changer d’avis en vous reconnectant.",
     keep: "Garder mon compte",
@@ -412,6 +413,8 @@ export const fr = {
     identityTitle: "Nom, marché et WhatsApp",
     identityWarning:
       "Changer l’un de ces trois éléments retire une boutique vérifiée le temps d’une nouvelle vérification.",
+    codeHint: "Laissez vide et validez pour en recevoir un nouveau.",
+    confirmCode: "Confirmer avec le code",
     save: "Enregistrer",
     sending: "Envoi…",
     saved: "Enregistré.",
@@ -511,6 +514,7 @@ export const fr = {
     id_type_refused: "Ce type de pièce n’est pas accepté dans ce pays.",
     identity_closed: "L’envoi des pièces n’est pas encore ouvert.",
     already_sent: "Une pièce est déjà en cours de vérification, ou ce numéro sert à une autre boutique.",
+    code_required: "Saisissez un nouveau code pour confirmer.",
     shop_open: "Une boutique est liée à ce compte. Écrivez à Gapin pour la fermer d’abord.",
     not_allowed: "Reconnectez-vous pour continuer.",
     other: "Le service est momentanément indisponible. Réessayez dans un instant.",

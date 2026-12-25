@@ -7,6 +7,7 @@ import { errorText, t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
 import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
+import { withFreshCode } from "@/server/confirm";
 import { ApiError, fromDb } from "@/server/http";
 import { reencodeImage } from "@/server/images";
 import { saveShopLocation } from "@/server/location";
@@ -20,7 +21,7 @@ import { adminClient } from "@/server/supabase-admin";
  * Actions de l'espace vendeur. Chacune repart de la session vérifiée : l'identifiant de la boutique
  * ne vient jamais du formulaire, et la base revérifie le droit (RLS et fonctions contrôlées).
  */
-export type SellerResult = { ok: true; to?: string; message?: string } | { error: string };
+export type SellerResult = { ok: true; to?: string; message?: string } | { confirm: string } | { error: string };
 
 const PHOTOS = "products";
 const MAX_PHOTOS = 5;
@@ -42,7 +43,7 @@ async function account() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) throw new ApiError(401, "not_allowed");
-  return { supabase, userId: data.user.id };
+  return { supabase, userId: data.user.id, user: data.user };
 }
 
 /** Une erreur connue devient une phrase ; le reste ne dit rien de l'intérieur. */
@@ -148,10 +149,13 @@ export async function saveLocation(form: FormData): Promise<SellerResult> {
   });
 }
 
-/** Nom, marché ou WhatsApp : la base retire la boutique jusqu'à revérification. Seul ce qui change est envoyé. */
+/**
+ * Nom, marché ou WhatsApp : la base retire la boutique jusqu'à revérification. Seul ce qui change est envoyé.
+ * Un nouveau numéro WhatsApp exige en plus un nouveau code, avant tout changement.
+ */
 export async function saveIdentity(form: FormData): Promise<SellerResult> {
   return run(async () => {
-    const { supabase, userId } = await seller();
+    const { supabase, userId, user } = await seller();
     const id = await myShopId(supabase);
     const current = await supabase.from("sellers").select("shop_name, market_id, country_code").eq("id", id).single();
     dbError(current.error);
@@ -165,9 +169,13 @@ export async function saveIdentity(form: FormData): Promise<SellerResult> {
       whatsapp: number ? await whatsappNumber(number, shop.country_code) : undefined,
     };
     if (!change.name && !change.marketId && !change.whatsapp) return { ok: true, message: t.seller.nothing };
-    await changeShop(userId, id, change);
-    refresh();
-    return { ok: true, message: t.seller.saved };
+    const apply = async (): Promise<SellerResult> => {
+      await changeShop(userId, id, change);
+      refresh();
+      return { ok: true, message: t.seller.saved };
+    };
+    if (!change.whatsapp) return apply();
+    return withFreshCode(user, text(form, "code").replace(/\s/g, ""), apply);
   });
 }
 

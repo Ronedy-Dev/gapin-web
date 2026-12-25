@@ -10,7 +10,16 @@ import { signInTo, type Space } from "@/lib/space";
 import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
 import { CHANNELS } from "@/server/channels";
-import { clientIp, openPending, PENDING_COOKIE, sealPending, sendCode, verifyCode, type Pending } from "@/server/login";
+import {
+  clientIp,
+  openPending,
+  openSession,
+  PENDING_COOKIE,
+  sealPending,
+  sendCode,
+  verifyCode,
+  type Pending,
+} from "@/server/login";
 import { loginPhone } from "@/server/phone";
 import { getSession } from "@/server/session";
 import { markSpace } from "@/server/space";
@@ -63,6 +72,8 @@ export async function login(prev: LoginState, form: FormData): Promise<LoginStat
   if (!/^\d{6}$/.test(code)) return { ...here, error: t.login.badCode };
   const result = await verifyCode(pending, code);
   if ("error" in result) return { ...here, error: result.error };
+  const opened = await openSession(result.session);
+  if ("error" in opened) return { ...here, error: opened.error };
   (await cookies()).delete(PENDING_COOKIE);
   await (await createClient()).rpc("reopen_my_account"); // revenir dans les 30 jours annule la suppression
   // Sans espace imposé, le compte décide : avec boutique, vendeur ; sans boutique, la session reste « client »

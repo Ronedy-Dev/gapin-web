@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { SellerResult } from "@/app/actions/seller";
 import { t } from "@/i18n";
+import { CodeInput } from "./code-input";
 import { Dialog } from "./dialog";
 import { useApp } from "./providers";
 import { Alert, btn } from "./ui";
@@ -13,17 +14,20 @@ function useRun() {
   const router = useRouter();
   const { toast } = useApp();
   const [error, setError] = useState<string>();
+  const [confirm, setConfirm] = useState<string>(); // « Code envoyé à … » : un code est attendu
   const [pending, start] = useTransition();
   const run = (action: () => Promise<SellerResult>, done?: () => void) =>
     start(async () => {
       setError(undefined);
       const result = await action().catch(() => ({ error: t.errors.other }));
       if ("error" in result) return setError(result.error);
+      if ("confirm" in result) return setConfirm(result.confirm);
+      setConfirm(undefined);
       if (result.message) toast(result.message);
       if (result.to) router.push(result.to);
       done?.();
     });
-  return { error, pending, run };
+  return { error, confirm, pending, run };
 }
 
 /** Formulaire qui garde ce qui est écrit quand l'envoi échoue. */
@@ -36,7 +40,7 @@ export function ActionForm({
   submit: string;
   children: React.ReactNode;
 }) {
-  const { error, pending, run } = useRun();
+  const { error, confirm, pending, run } = useRun();
   return (
     <form
       method="post" // sans JavaScript, rien de saisi ne doit finir dans l'adresse
@@ -54,9 +58,18 @@ export function ActionForm({
       className="flex flex-col gap-4"
     >
       {children}
+      {confirm && (
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          {t.login.code}
+          <span className="font-normal break-words text-ardoise">
+            {confirm} {t.seller.codeHint}
+          </span>
+          <CodeInput autoFocus />
+        </label>
+      )}
       <Alert error={error} />
       <button disabled={pending} className={btn.primary}>
-        {pending ? t.seller.sending : submit}
+        {pending ? t.seller.sending : confirm ? t.seller.confirmCode : submit}
       </button>
     </form>
   );

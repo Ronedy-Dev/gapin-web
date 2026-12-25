@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { closeAccount, rate, signOut } from "@/app/actions/client";
 import { t } from "@/i18n";
+import { CodeInput } from "./code-input";
 import { Dialog } from "./dialog";
 import { useApp } from "./providers";
 import { Alert, btn, input, label } from "./ui";
@@ -85,14 +86,22 @@ export function AccountExit() {
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
+  const [confirm, setConfirm] = useState<string>(); // « Code envoyé à … » : un code est attendu
   const [pending, start] = useTransition();
-  const leave = (action: typeof signOut, message: string) =>
+  const leave = (action: () => ReturnType<typeof closeAccount>, message: string) =>
     start(async () => {
+      setError(undefined);
       const result = await action().catch(() => ({ error: t.errors.other }));
       if ("error" in result) return setError(result.error);
+      if ("confirm" in result) return setConfirm(result.confirm);
       toast(message);
       router.push("/");
     });
+  const close = () => {
+    setOpen(false);
+    setConfirm(undefined);
+    setError(undefined);
+  };
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={btn.danger}>
@@ -106,26 +115,38 @@ export function AccountExit() {
       >
         {t.space.logout}
       </button>
-      <Dialog open={open} title={t.space.removeTitle} onClose={() => setOpen(false)}>
-        <p className="text-[15px] leading-normal">{t.space.removeText}</p>
-        <Alert error={error} />
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className={`${btn.outline} h-[50px] flex-[1_1_140px] text-base`}
-          >
-            {t.space.keep}
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => leave(closeAccount, t.space.removed)}
-            className="h-[50px] flex-[1_1_140px] rounded-full bg-alerte font-titre text-base font-semibold text-white disabled:opacity-60"
-          >
-            {t.space.confirm}
-          </button>
-        </div>
+      <Dialog open={open} title={t.space.removeTitle} onClose={close}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const code = String(new FormData(e.currentTarget).get("code") ?? "");
+            leave(() => closeAccount(code), t.space.removed);
+          }}
+          className="flex flex-col gap-3.5"
+        >
+          <p className="text-[15px] leading-normal">{t.space.removeText}</p>
+          {confirm && (
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              {t.login.code}
+              <span className="font-normal break-words text-ardoise">
+                {confirm} {t.seller.codeHint}
+              </span>
+              <CodeInput autoFocus />
+            </label>
+          )}
+          <Alert error={error} />
+          <div className="flex flex-wrap gap-2.5">
+            <button type="button" onClick={close} className={`${btn.outline} h-[50px] flex-[1_1_140px] text-base`}>
+              {t.space.keep}
+            </button>
+            <button
+              disabled={pending}
+              className="h-[50px] flex-[1_1_140px] rounded-full bg-alerte font-titre text-base font-semibold text-white disabled:opacity-60"
+            >
+              {confirm ? t.space.confirm : t.space.getCode}
+            </button>
+          </div>
+        </form>
       </Dialog>
     </>
   );

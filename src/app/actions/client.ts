@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { countries } from "@/server/catalog";
 import { SELLER_KINDS } from "@/lib/space";
 import { getSession } from "@/server/session";
+import { userClient } from "@/server/auth";
+import { withFreshCode, type Confirmation } from "@/server/confirm";
 import { openText, whatsappContext } from "@/server/fields";
 import { whatsappLink } from "@/server/phone";
 
@@ -145,11 +147,17 @@ export async function signOut(): Promise<Result> {
   return { ok: true };
 }
 
-export async function closeAccount(): Promise<Result> {
+/** Supprimer son compte exige un nouveau code. Une boutique ouverte bloque avant tout envoi. */
+export async function closeAccount(code: string): Promise<Result | Confirmation> {
   const supabase = await createClient();
-  const { error } = await supabase.rpc("close_my_account");
-  if (error) return failure(error);
-  await supabase.auth.signOut({ scope: "local" });
-  refresh();
-  return { ok: true };
+  const [{ data }, session] = await Promise.all([supabase.auth.getUser(), getSession()]);
+  if (!data.user) return { error: errorText("not_allowed") };
+  if (session?.shop) return { error: errorText("shop_open") };
+  return withFreshCode(data.user, String(code).replace(/\s/g, ""), async (token) => {
+    const { error } = await userClient(token).rpc("close_my_account");
+    if (error) return failure(error);
+    await supabase.auth.signOut({ scope: "local" });
+    refresh();
+    return { ok: true as const };
+  });
 }

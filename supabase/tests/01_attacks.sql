@@ -201,6 +201,10 @@ select t.deny('rôle utilisé non supprimable', 'role_in_use', 'select public.de
 select t.deny('réglage mal formé', 'invalid_data', 'select public.update_setting(''identity_purge_days'', ''9999'')');
 select t.deny('voie d''envoi inconnue', 'invalid_data', 'select public.update_setting(''code_channels'', ''["pigeon"]'')');
 select t.ok('super admin change un réglage', 'select public.update_setting(''verification_delay_hours'', ''24'')');
+select t.deny('compte d''essai en majuscules refusé', 'invalid_data', 'select public.update_setting(''test_accounts'', ''["A@b.com"]'')');
+select t.deny('compte d''essai qui n''est pas une adresse', 'invalid_data', 'select public.update_setting(''test_accounts'', ''[42]'')');
+select t.ok('super admin inscrit un compte d''essai', 'select public.update_setting(''test_accounts'', ''["essai@exemple.com"]'')');
+select t.ok('puis vide la liste', 'select public.update_setting(''test_accounts'', ''[]'')');
 select t.eq('il lit le journal de tous les pays', 'select (count(*) > 5)::text from public.read_audit(null, null, 100)', 'true');
 reset role;
 select t.deny('dernier super admin, même en écriture directe', 'last_super_admin', format('update private.staff set status = ''suspended'' where user_id = %L', :'sa'));

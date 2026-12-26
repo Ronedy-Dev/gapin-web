@@ -22,7 +22,7 @@ export default async function Layout({ children }: LayoutProps<"/equipe">) {
             </form>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-[1100px] gap-5 px-5 pb-2 text-sm font-semibold">
+        <nav className="mx-auto flex max-w-[1100px] flex-wrap gap-x-5 gap-y-2 px-5 pb-2 text-sm font-semibold">
           <Link href="/equipe" prefetch={false} className={textLink}>
             {equipe.nav.queue}
           </Link>
@@ -35,6 +35,21 @@ export default async function Layout({ children }: LayoutProps<"/equipe">) {
             <Link href="/equipe/membres" prefetch={false} className={textLink}>
               {equipe.nav.members}
             </Link>
+          )}
+          {["dashboard", "stats"].some((p) => staff.permissions.includes(p)) && (
+            <Link href="/equipe/statistiques" prefetch={false} className={textLink}>
+              {equipe.nav.stats}
+            </Link>
+          )}
+          {staff.is_super && (
+            <>
+              <Link href="/equipe/roles" prefetch={false} className={textLink}>
+                {equipe.nav.roles}
+              </Link>
+              <Link href="/equipe/reglages" prefetch={false} className={textLink}>
+                {equipe.nav.settings}
+              </Link>
+            </>
           )}
           <Link href="/equipe/securite" prefetch={false} className={textLink}>
             {equipe.nav.security}

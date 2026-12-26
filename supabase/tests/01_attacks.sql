@@ -301,7 +301,18 @@ select t.deny('avis avant 24 h', 'no_eligible_contact', $q$select public.create_
 select t.deny('avis en écriture directe', '42501', format($q$insert into public.reviews (seller_id,product_id,rating) values (%L,'00000000-0000-4000-8000-0000000000f1',5)$q$, :'sv'));
 select t.ok('suivre une boutique', format('insert into public.follows (user_id, seller_id) values (%L, %L)', :'c', :'sv'));
 select t.eq('compteur d''abonnés', format('select followers_count from public.sellers where id = %L', :'sv'), '1');
+set local role service_role; select t.login(null);
+select t.eq('pas d''invitation à noter avant 24 h', 'select public.invite_reviews()', '0');
 reset role; update public.contacts set created_at = now() - interval '25 hours';
+set local role authenticated; select t.login(:'c');
+select t.deny('un client ne lance pas les invitations', '42501', 'select public.invite_reviews()');
+set local role service_role; select t.login(null);
+select t.eq('invitation à noter après 24 h', 'select public.invite_reviews()', '1');
+select t.eq('une seule invitation par contact', 'select public.invite_reviews()', '0');
+reset role;
+set local role authenticated; select t.login(:'c');
+select t.eq('le client la voit, comptée dans ses non lues', $q$select (public.my_session()->'unread'->>'client') || (select count(*) from public.notifications where kind = 'review_invite')$q$, '11');
+reset role;
 set local role authenticated; select t.login(:'c');
 select t.ok('avis après contact', $q$select public.create_review('00000000-0000-4000-8000-0000000000f1',4,'bien')$q$);
 select t.deny('second avis sur le même produit', '.', $q$select public.create_review('00000000-0000-4000-8000-0000000000f1',5)$q$);

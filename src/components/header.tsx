@@ -11,6 +11,7 @@ import { Globe, Loupe } from "./icons";
 import { LogoutButton } from "./space";
 import { SwitchSpace } from "./switch-space";
 import { chip, Logo } from "./ui";
+import { UnreadBadge } from "./unread-badge";
 
 const pillButton =
   "flex h-11 items-center justify-center gap-1.5 rounded-full border border-trait bg-white text-sm font-medium text-bleu max-lg:w-[76px] lg:px-3.5";
@@ -56,6 +57,7 @@ async function BySpace() {
         <nav aria-label={t.header.sellerSpace} className="flex items-center gap-1 max-sm:w-full lg:gap-2.5">
           <Link href="/ma-boutique" className={link}>
             {t.header.myShop}
+            <UnreadBadge count={session.unread.seller} />
           </Link>
           <SwitchSpace to="client" className={link} />
           <LogoutButton className={link} />

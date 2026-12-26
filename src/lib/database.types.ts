@@ -72,6 +72,7 @@ export type Database = {
           client_id: string | null;
           created_at: string;
           id: string;
+          invited_at: string | null;
           product_id: string | null;
           seller_id: string;
         };
@@ -81,6 +82,7 @@ export type Database = {
           client_id?: string | null;
           created_at?: string;
           id?: string;
+          invited_at?: string | null;
           product_id?: string | null;
           seller_id: string;
         };
@@ -89,6 +91,7 @@ export type Database = {
           client_id?: string | null;
           created_at?: string;
           id?: string;
+          invited_at?: string | null;
           product_id?: string | null;
           seller_id?: string;
         };
@@ -900,6 +903,7 @@ export type Database = {
         }[];
       };
       identity_purged: { Args: { p_id: string }; Returns: undefined };
+      invite_reviews: { Args: Record<PropertyKey, never>; Returns: number };
       invite_staff: {
         Args: { p_countries: string[]; p_language: string; p_name: string; p_role: string; p_user: string };
         Returns: undefined;

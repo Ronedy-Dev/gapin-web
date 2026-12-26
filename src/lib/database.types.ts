@@ -72,6 +72,7 @@ export type Database = {
           client_id: string | null;
           created_at: string;
           id: string;
+          invited_at: string | null;
           product_id: string | null;
           seller_id: string;
         };
@@ -81,6 +82,7 @@ export type Database = {
           client_id?: string | null;
           created_at?: string;
           id?: string;
+          invited_at?: string | null;
           product_id?: string | null;
           seller_id: string;
         };
@@ -89,6 +91,7 @@ export type Database = {
           client_id?: string | null;
           created_at?: string;
           id?: string;
+          invited_at?: string | null;
           product_id?: string | null;
           seller_id?: string;
         };
@@ -902,6 +905,7 @@ export type Database = {
         }[];
       };
       identity_purged: { Args: { p_id: string }; Returns: undefined };
+      invite_reviews: { Args: Record<PropertyKey, never>; Returns: number };
       invite_staff: {
         Args: { p_countries: string[]; p_language: string; p_name: string; p_role: string; p_user: string };
         Returns: undefined;
@@ -1018,11 +1022,11 @@ export type Database = {
           id: number;
         }[];
       };
+      record_consent: { Args: { p_kind: string; p_user: string; p_version: string }; Returns: undefined };
       record_views: { Args: { p_ip: string; p_products: string[]; p_shops: string[] }; Returns: undefined };
       register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       remove_push_token: { Args: { p_token: string }; Returns: undefined };
       reopen_my_account: { Args: Record<PropertyKey, never>; Returns: boolean };
-      record_consent: { Args: { p_kind: string; p_user: string; p_version: string }; Returns: undefined };
       reply_review: { Args: { p_reply: string; p_review: string }; Returns: undefined };
       reset_staff_access: { Args: { p_user: string }; Returns: undefined };
       save_category: {

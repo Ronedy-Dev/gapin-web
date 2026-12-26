@@ -14,6 +14,8 @@ const schema = z.object({
   shop: z.object({ name: z.string(), slug: z.string(), status: z.string() }).nullable(),
   favorites: z.array(z.string()),
   follows: z.array(z.string()),
+  /** Notifications non lues de chaque espace (zéro tant que la base n'est pas mise à jour). */
+  unread: z.object({ client: z.number(), seller: z.number() }).default({ client: 0, seller: 0 }),
   to_accept: z.array(z.enum(["terms", "seller_rules"])).default([]),
 });
 /** `space` : l’espace ouvert. Sans boutique, toujours client ; avec, vendeur tant que rien d’autre n’est choisi. */

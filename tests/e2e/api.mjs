@@ -774,6 +774,11 @@ expect("purge sans secret", await api("/api/cron/purge", { method: "GET" }), 401
 sql(`update private.seller_identities set purge_after = current_date - 1 where seller_id='${id}'`);
 const purge = await api("/api/cron/purge", { token: process.env.CRON_SECRET, method: "GET" });
 expect("purge", purge, 200);
+check(
+  "invitations à noter lancées avec le ménage",
+  typeof purge.body.review_invites === "number",
+  JSON.stringify(purge.body),
+);
 check("fichiers supprimés", (await files()).length === 0 && purge.body.purged === 1, JSON.stringify(purge.body));
 
 // --- Espace client : les pages et les boutons, comme un visiteur --------------------------------
@@ -1122,6 +1127,10 @@ check(
   !!stateBefore.stamp && stateBefore.stamp !== stateAfter.stamp,
 );
 sql(`update public.sellers set status = 'verified' where id = '${S}'`);
+// Pastille de l'en-tête : une notification non lue dans chaque espace
+sql(`insert into public.notifications (user_id, kind, title)
+  select user_id, 'verification', 'Essai pastille' from private.seller_private where seller_id = '${S}'`);
+check("pastille vendeur dans l'en-tête", (await sellerWeb.get("/ma-boutique/produits")).text.includes("non lue"));
 const clientState = await stateOf(site);
 check(
   "état : un client n'a que celui de son espace",

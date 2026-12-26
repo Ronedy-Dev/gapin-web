@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { ConsentBanner } from "@/components/consent-banner";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -36,6 +37,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <Footer />
+      <AutoRefresh />
     </Providers>
   );
 }

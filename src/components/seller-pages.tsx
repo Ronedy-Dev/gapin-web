@@ -6,6 +6,7 @@ import { SELLER_KINDS } from "@/lib/space";
 import { createClient } from "@/lib/supabase/server";
 import { identityOpen } from "@/server/identity";
 import { isTestAccount } from "@/server/test-account";
+import { AutoRefresh } from "./auto-refresh";
 import { btn, Crumbs, h1, input, label, Notice } from "./ui";
 
 export const field = `${label} flex flex-col gap-1.5`;
@@ -47,12 +48,16 @@ export function SellerPage({
 
 async function Content({ tab, render }: { tab?: Tab; render: (shop: MyShop) => React.ReactNode }) {
   const shop = await myShop();
+  const live = <AutoRefresh url="/api/me/state" />; // décisions de l'équipe, nouveaux avis, abonnés
   // Le compte (données, déconnexion) reste accessible quand la boutique est suspendue
   if (shop.blocked && tab !== "account")
     return (
-      <Notice>
-        <p>{t.seller.statuses.suspended.text}</p>
-      </Notice>
+      <>
+        {live}
+        <Notice>
+          <p>{t.seller.statuses.suspended.text}</p>
+        </Notice>
+      </>
     );
   const unread = await (
     await createClient()
@@ -63,6 +68,7 @@ async function Content({ tab, render }: { tab?: Tab; render: (shop: MyShop) => R
     .is("read_at", null);
   return (
     <>
+      {live}
       <nav
         aria-label={t.space.tabsLabel}
         className="-mx-5 mb-5 flex gap-1.5 overflow-x-auto border-b border-brume px-5 pt-1"

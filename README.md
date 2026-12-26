@@ -91,6 +91,14 @@ Limite : les appels avec jeton `Bearer` (futures applis mobiles) ne sont pas con
 
 Actions sensibles : supprimer son compte ou changer le numéro WhatsApp d’une boutique demande un nouveau code, envoyé au contact de connexion du compte (`src/server/confirm.ts`), y compris par l’API. Pour la suppression, la base exige en plus un code de moins de 10 minutes.
 
+## Mise à jour automatique
+
+`src/components/auto-refresh.tsx`, sans rechargement ni perte de saisie :
+
+- « Ma boutique », « Mon espace », files et fiches du back-office : un repère est demandé toutes les 30 secondes (`/api/me/state`, `/equipe/etat`), la page n’est relue que s’il change.
+- Pages publiques : relues au retour sur l’onglet, après une minute d’absence (le catalogue est gardé une minute en cache).
+- Rien quand l’onglet est masqué. Une fiche du back-office qui affiche une pièce ou une adresse n’est jamais relue : chaque affichage est tracé.
+
 ## Équipe et droits
 
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.

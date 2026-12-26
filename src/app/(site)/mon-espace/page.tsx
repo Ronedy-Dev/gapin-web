@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { chooseCountry } from "@/app/actions/client";
 import { CardsSkeleton, ProductCard, SellerCard } from "@/components/cards";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { AccountData, LanguageField, Phone } from "@/components/account";
 import { NotificationList } from "@/components/notification-list";
 import { RateButton } from "@/components/space";
@@ -51,6 +52,7 @@ async function Space({ searchParams }: Pick<PageProps<"/mon-espace">, "searchPar
   };
   return (
     <>
+      <AutoRefresh url="/api/me/state" />
       <h1 className={`${h1} mb-1`}>{t.space.title}</h1>
       <p className="mb-[18px] break-words text-ardoise">{t.space.as(session.name ?? "", session.login ?? "")}</p>
       <ShopBanner shop={session.shop} />

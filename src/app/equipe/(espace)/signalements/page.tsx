@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { ReportForm } from "@/components/equipe/moderation-forms";
 import { cardBox, chip, h1, Notice, textLink } from "@/components/ui";
 import { day, equipe } from "@/i18n/equipe";
+import { photoUrl, THUMB } from "@/lib/photos";
 import { reportQueue } from "@/server/reports";
 import { requireStaff } from "@/server/staff";
 
 const t = equipe.moderation;
-const PHOTOS = process.env.NEXT_PUBLIC_IMAGES_URL;
 
 export default async function Page() {
   const { supabase, staff } = await requireStaff();
@@ -45,10 +45,10 @@ export default async function Page() {
                 {t.openShop(g.shop.name)}
               </Link>
             )}
-            {g.product?.image && PHOTOS && (
-              // eslint-disable-next-line @next/next/no-img-element -- l'optimiseur ajoute un style interdit ici
+            {g.product?.image && (
+              // eslint-disable-next-line @next/next/no-img-element -- photo contrôlée à chaque envoi, sans optimiseur
               <img
-                src={`${PHOTOS}/${g.product.image}`}
+                src={photoUrl(g.product.image, THUMB, "/equipe/photos")}
                 alt={g.product.title}
                 className="size-32 rounded-xl object-cover"
               />

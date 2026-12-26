@@ -55,7 +55,7 @@ car leur contrôle anti-robot est différent.
 - Le numéro d'un vendeur n'est jamais dans une page : il n'est donné qu'au clic, à un compte vérifié, et le contact est compté.
 - Pour Android et iOS, les mêmes fonctions de base : `search_products`, `search_summary`, `market_list`, `my_session`, `my_contacts`,
   `create_review`, `create_report`, `export_my_data`, `close_my_account`.
-- Sans `NEXT_PUBLIC_IMAGES_URL`, les produits montrent le visuel d'attente des maquettes.
+- Les photos s'affichent par `/photos/…`, qui applique les mêmes droits que la fiche produit.
 
 ## Espace vendeur
 
@@ -79,7 +79,7 @@ update private.platform_settings set value = '["vendeur.essai@exemple.com"]' whe
 - Statistiques (7 ou 30 jours) : une fiche ou une boutique compte une vue par jour et par navigateur, jamais pour son vendeur ; les vues partent par lots vers `/api/views` (limite par adresse si `TRUSTED_IP_HEADER` est réglé, sinon limite globale). Ce sont des ordres de grandeur, pas une mesure infalsifiable.
 - Adresse exacte et position GPS (`/ma-boutique/profil`) : chiffrées par le serveur, jamais publiques. L’équipe ayant le droit `validate` les affiche sur la fiche de la boutique, avec trace au journal.
 - Avis (`/ma-boutique/avis`) : une réponse publique par avis, signalement d’un avis abusif. Les notifications se lisent dans `/ma-boutique/notifications` (boutique) et Mon espace (client).
-- Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket public `products`. Laisser `NEXT_PUBLIC_IMAGES_URL` vide.
+- Photos des produits : réduites dans le navigateur, ré-encodées par le serveur, rangées dans le bucket privé `products`. Seul le site les envoie, après vérification : boutique fermée ou suspendue, produit retiré, le lien cesse de répondre en 5 minutes environ.
 
 ## Espaces client et vendeur
 

@@ -29,17 +29,9 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=()" },
 ];
 
-// Photos des produits : le stockage public de la base, sauf si une autre adresse est donnée
-const database = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
-const images =
-  process.env.NEXT_PUBLIC_IMAGES_URL || (database ? `${database}/storage/v1/object/public/products` : undefined);
-// L'optimisation d'images refuse les adresses locales : permis seulement avec la base de ce poste
-const localImages = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(images ?? "");
-
 const nextConfig: NextConfig = {
-  // Photos des produits : un seul domaine autorisé, celui du stockage de Gapin
-  images: { remotePatterns: images ? [new URL(`${images}/**`)] : [], dangerouslyAllowLocalIP: localImages },
-  env: images ? { NEXT_PUBLIC_IMAGES_URL: images } : {},
+  // L'optimiseur ne sert que les logos : les photos de produits passent toujours par le contrôle de /photos
+  images: { localPatterns: [{ pathname: "/brand/**", search: "" }] },
   cacheComponents: true,
   // Une photo de produit par envoi, déjà compressée par le navigateur
   experimental: { serverActions: { bodySizeLimit: "3mb" } },

@@ -259,6 +259,9 @@ select t.ok('2 produits en Côte d''Ivoire', format($q$insert into public.produc
 select t.eq('devise de la Côte d''Ivoire', 'select distinct currency from public.products p where seller_id = private.my_seller_id()', 'XOF');
 select t.deny('le quota suit le pays : 3e refusé', 'quota_products', format($q$insert into public.products (seller_id,category_id,title) values (%L,%L,'trop')$q$, :'sw', :'cat'));
 
+reset role;
+select t.eq('le stockage des photos est privé', $q$select public::text from storage.buckets where id = 'products'$q$, 'false');
+
 -- 6. Visiteur ---------------------------------------------------------------------
 set local role anon; select t.login(null);
 select t.eq('visiteur voit les boutiques vérifiées', 'select count(*) from public.sellers', '2');

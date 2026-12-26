@@ -56,6 +56,8 @@ car leur contrôle anti-robot est différent.
 - Pour Android et iOS, les mêmes fonctions de base : `search_products`, `search_summary`, `market_list`, `my_session`, `my_contacts`,
   `create_review`, `create_report`, `export_my_data`, `close_my_account`.
 - Les photos s'affichent par `/photos/…`, qui applique les mêmes droits que la fiche produit.
+- Entre 24 et 72 heures après un contact, le client reçoit une invitation à noter (notification seule, une par produit,
+  trois au plus par jour), créée par le passage quotidien de `/api/cron/purge`. L'en-tête affiche les non lues de l'espace.
 
 ## Espace vendeur
 
@@ -150,7 +152,7 @@ Cookie de session (web, même origine obligatoire) ou `Authorization: Bearer <je
 | `GET /api/admin/identities/:sellerId[/:side]` | consulter une pièce (droit `ids`, dans son pays)                   |
 | `POST /api/admin/sellers/:sellerId/decision`  | valider, refuser, redemander, avertir, suspendre, bannir, rétablir |
 | `GET /api/moi/export`                         | télécharger ses données (compte connecté)                          |
-| `GET /api/cron/purge`                         | ménage quotidien, protégé par `CRON_SECRET`                        |
+| `GET /api/cron/purge`                         | ménage et invitations à noter, chaque jour, avec `CRON_SECRET`     |
 
 L'envoi d'une pièce est limité à 4,4 Mo : l'application compresse les photos avant.
 

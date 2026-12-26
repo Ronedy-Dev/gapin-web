@@ -16,6 +16,7 @@ export const fr = {
     login: "Se connecter",
     loginShort: "Connexion",
     space: "Mon espace",
+    unread: (n: number) => (n > 1 ? `${n} notifications non lues` : `${n} notification non lue`),
     sellerSpace: "Espace vendeur",
     myShop: "Ma boutique",
     switchTo: { client: "Espace client", seller: "Ma boutique" },

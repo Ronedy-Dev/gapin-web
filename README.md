@@ -106,7 +106,8 @@ Actions sensibles : supprimer son compte ou changer le numéro WhatsApp d’une 
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.
 - Accès : mot de passe, double authentification, session de 12 heures. Appeler `staff_context()` à chaque page du back-office.
 - Back-office : `/equipe`. Il a sa propre session (cookie `gapin-equipe`, envoyé sous `/equipe` seulement) et sa règle de sécurité stricte.
-- Aujourd'hui : file des boutiques à vérifier et recherche d'une boutique par nom, sanctions sur la fiche (avertir, suspendre, bannir, rétablir), signalements (`/equipe/signalements`), membres de l'équipe (`/equipe/membres`), appareils d'authentification (`/equipe/securite`).
+- Aujourd'hui : file des boutiques à vérifier et recherche d'une boutique par nom, sanctions sur la fiche (avertir, suspendre, bannir, rétablir), signalements (`/equipe/signalements`), membres de l'équipe (`/equipe/membres`), appareils d'authentification (`/equipe/securite`), statistiques (`/equipe/statistiques`, droit `dashboard` ou `stats`), rôles (`/equipe/roles`) et réglages (`/equipe/reglages`) réservés au super admin.
+- Réglages : seuls ceux qui ont un effet sont proposés (voies des codes, comptes d'essai, effacement des pièces, versions des accords). `IDENTITY_UPLOAD` reste hors du back-office. Le mode maintenance existe en base mais le site ne l'applique pas encore.
 - Signalements : un bloc par produit, avis ou boutique visé, les plus graves d'abord (200 signalements ouverts au plus à l'écran). Rétablir une boutique dont la pièce n'a jamais été approuvée la remet « en attente », pas « vérifiée ».
 - Inviter un membre : le back-office affiche un lien à usage unique à lui transmettre ; il choisit son mot de passe, se connecte et
   active la double authentification. Aucun e-mail ne part. La première connexion doit avoir lieu dans les 30 minutes.

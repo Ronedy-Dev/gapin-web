@@ -589,6 +589,70 @@ check(
 page = await her.get("/equipe/membres");
 check("modérateur : pas d'accès aux membres", !page.text.includes(nadia));
 
+// --- Rôles, statistiques, réglages ----------------------------------------------------------------
+for (const [path, secretText] of [
+  ["/equipe/roles", "Nouveau rôle"],
+  ["/equipe/reglages", "Comptes d’essai"],
+]) {
+  check(`modérateur : ${path} fermé`, !(await her.get(path)).text.includes(secretText));
+  check(`super admin : ${path} ouvert`, (await desk.get(path)).text.includes(secretText));
+}
+check(
+  "modérateur sans droit : statistiques fermées",
+  !(await her.get("/equipe/statistiques")).text.includes("Clients inscrits"),
+);
+const roleName = `Support ${run}`;
+const newRole = async (name) => {
+  await desk.get("/equipe/roles");
+  return desk.submit("/equipe/roles", 'name="role" value=""', { intent: "save", name, permissions: "stats" });
+};
+page = await newRole(roleName);
+const roleId = sql(`select id from private.roles where name='${roleName}'`);
+check(
+  "rôle créé avec son droit",
+  sql(`select permission from private.role_permissions where role_id='${roleId}'`) === "stats",
+  page.alert,
+);
+page = await newRole(roleName);
+check("nom de rôle en double refusé", page.alert.includes("déjà ce nom"), page.alert);
+const onRole = async (rid, fields) => {
+  await desk.get("/equipe/roles");
+  return desk.submit("/equipe/roles", `value="${rid}"`, fields);
+};
+const usedRole = sql(`select id from private.roles where name='Modérateur'`);
+page = await onRole(usedRole, { intent: "delete", name: "Modérateur", confirmed: "on" });
+check("rôle utilisé : suppression refusée", page.alert.includes("encore ce rôle"), page.alert);
+page = await onRole(roleId, { intent: "delete", name: roleName });
+check("suppression sans confirmation refusée", page.alert.includes("Cochez"), page.alert);
+await onRole(roleId, { intent: "delete", name: roleName, confirmed: "on" });
+check("rôle supprimé", sql(`select count(*) from private.roles where id='${roleId}'`) === "0");
+
+page = await desk.get("/equipe/statistiques?jours=7");
+check(
+  "statistiques affichées",
+  page.text.includes("Clients inscrits") && page.text.includes("Contacts par jour"),
+  page.text.slice(0, 200),
+);
+page = await desk.get("/equipe/statistiques?jours=9999&pays=zz%27");
+check("filtres piégés sans effet", page.text.includes("Clients inscrits"));
+
+const setting = async (key, fields) => {
+  await desk.get("/equipe/reglages");
+  return desk.submit("/equipe/reglages", `value="${key}"`, fields);
+};
+const purgeDays = () => sql("select value from private.platform_settings where key='identity_purge_days'");
+const keptDays = purgeDays();
+page = await setting("identity_purge_days", { value: "45" });
+check("réglage sans confirmation refusé", page.alert.includes("Cochez") && purgeDays() === keptDays, page.alert);
+page = await setting("identity_purge_days", { value: "9999", confirmed: "on" });
+check("réglage hors limites refusé", page.alert.includes("refusée") && purgeDays() === keptDays, page.alert);
+page = await setting("identity_purge_days", { value: "45", confirmed: "on" });
+check("réglage appliqué", purgeDays() === "45", page.alert);
+await setting("identity_purge_days", { value: keptDays, confirmed: "on" });
+page = await setting("test_accounts", { value: "pas-une-adresse", confirmed: "on" });
+check("compte d’essai mal écrit refusé", page.alert.includes("refusée"), page.alert);
+check("réglages au journal", Number(sql("select count(*) from private.audit_logs where action='setting.update'")) >= 2);
+
 await her.get("/equipe/securite");
 page = await her.submit("/equipe/securite", 'value="add"', { intent: "add", name: "Tablette" });
 const second = secretOf(page);

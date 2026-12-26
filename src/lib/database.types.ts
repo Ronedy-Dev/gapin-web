@@ -888,8 +888,6 @@ export type Database = {
       delete_role: { Args: { p_id: string }; Returns: undefined };
       delete_seller: { Args: { p_confirm_name: string; p_reason: string; p_seller: string }; Returns: undefined };
       end_featured: { Args: { p_id: string }; Returns: undefined };
-      photos_purged: { Args: { p_keys: string[] }; Returns: undefined };
-      photos_to_purge: { Args: Record<PropertyKey, never>; Returns: Json };
       erase_closed_accounts: { Args: Record<PropertyKey, never>; Returns: number };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       get_settings: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1007,6 +1005,8 @@ export type Database = {
           location_enc: string;
         }[];
       };
+      photos_purged: { Args: { p_keys: string[] }; Returns: undefined };
+      photos_to_purge: { Args: Record<PropertyKey, never>; Returns: Json };
       platform_status: { Args: Record<PropertyKey, never>; Returns: Json };
       purge_old_logs: { Args: Record<PropertyKey, never>; Returns: undefined };
       read_audit: {

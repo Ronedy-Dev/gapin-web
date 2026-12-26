@@ -800,6 +800,16 @@ const title = `Basket essai ${run} <b>`;
 const product = sql(`insert into public.products (seller_id, category_id, title, price, condition, sizes)
   select '${S}', id, '${title}', 25000, 'used_very_good', '{41,42}' from public.categories where slug = 'chaussures' returning id`);
 const slug = sql(`select slug from public.sellers where id = '${S}'`);
+// Photo du produit, déposée comme le fait le serveur
+const key = `${S}/${product}/essai.webp`;
+const pixels = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#0a7" } })
+  .webp()
+  .toBuffer();
+const uploaded = await admin.storage.from("products").upload(key, pixels, { contentType: "image/webp" });
+check("photo déposée", !uploaded.error, uploaded.error?.message);
+sql(`insert into public.product_images (product_id, storage_key, position) values ('${product}', '${key}', 0)`);
+const fetchPhoto = (who, path = `/photos/${key}`, headers = {}) =>
+  fetch(APP + path, { headers: { cookie: who ? [...who.jar].map((c) => c.join("=")).join("; ") : "", ...headers } });
 const fiche = `/p/${product}`;
 const boutique = `/b/${slug}`;
 check("adresse de boutique lisible", slug.startsWith(`baskets-essai-${run}-`), slug);
@@ -967,6 +977,13 @@ check(
   page.text.slice(0, 300),
 );
 page = await sellerWeb.get(`/ma-boutique/apercu/${product}`);
+check("photo avant vérification : fermée au public", (await fetchPhoto()).status === 404);
+let seen = await fetchPhoto(sellerWeb);
+check(
+  "photo avant vérification : visible par son vendeur, jamais mise en cache partagé",
+  seen.status === 200 && seen.headers.get("cache-control").startsWith("private"),
+  `${seen.status} ${seen.headers.get("cache-control")}`,
+);
 check("aperçu de la fiche", page.text.includes("Contacter") && page.text.includes("Aperçu de votre boutique"));
 check("aperçu fermé à un client", !(await site.get("/ma-boutique/apercu")).html.includes(`apercu/${product}`));
 check("boutique non vérifiée : page publique introuvable", !(await browser().get(boutique)).html.includes(title));
@@ -975,6 +992,54 @@ page = await sellerWeb.get("/ma-boutique/apercu");
 check("aperçu : produit masqué absent", !page.html.includes(`apercu/${product}`));
 sql(`update public.products set status = 'active' where id = '${product}'`);
 sql(`update public.sellers set status = 'verified' where id = '${S}'`);
+
+{
+  seen = await fetchPhoto();
+  check(
+    "photo en ligne : servie au public, gardée 5 minutes",
+    seen.status === 200 && seen.headers.get("cache-control") === "public, max-age=300, must-revalidate",
+    `${seen.status} ${seen.headers.get("cache-control")}`,
+  );
+  const thumb = await fetchPhoto(null, `/photos/${key}?l=480`);
+  check("vignette réduite", (await sharp(Buffer.from(await thumb.arrayBuffer())).metadata()).width === 480);
+  const again = await fetchPhoto(null, `/photos/${key}`, { "if-none-match": seen.headers.get("etag") });
+  check("photo déjà reçue : « inchangée »", again.status === 304, again.status);
+  check(
+    "stockage : l'ancienne adresse publique ne répond plus",
+    !(await fetch(`${URL_}/storage/v1/object/public/products/${key}`)).ok,
+  );
+  check(
+    "optimiseur d'images fermé aux photos",
+    (await fetchPhoto(null, `/_next/image?url=/photos/${key}&w=640&q=75`)).status === 400,
+  );
+  for (const [label, close, reopen] of [
+    [
+      "boutique suspendue",
+      `sellers set status = 'suspended' where id = '${S}'`,
+      `sellers set status = 'verified' where id = '${S}'`,
+    ],
+    [
+      "boutique fermée",
+      `sellers set deleted_at = now() where id = '${S}'`,
+      `sellers set deleted_at = null where id = '${S}'`,
+    ],
+    [
+      "produit retiré",
+      `products set status = 'removed' where id = '${product}'`,
+      `products set status = 'active' where id = '${product}'`,
+    ],
+  ]) {
+    sql(`update public.${close}`);
+    const hidden = (await fetchPhoto(null, `/equipe/photos/${key}`)).status;
+    check(`${label} : rien par l'adresse de l'équipe sans session`, hidden === 404, hidden);
+    const closed = await fetchPhoto(null, `/photos/${key}`, { "if-none-match": seen.headers.get("etag") });
+    check(`${label} : photo coupée, même pour qui l'avait`, closed.status === 404, closed.status);
+    const staffSees = (await fetchPhoto(desk, `/equipe/photos/${key}`)).status;
+    check(`${label} : l'équipe la voit encore`, staffSees === 200, staffSees);
+    sql(`update public.${reopen}`);
+    check(`${label} puis rétabli : photo de retour`, (await fetchPhoto()).status === 200);
+  }
+}
 
 // --- Deux espaces étanches : on ne passe de l'un à l'autre qu'avec un nouveau code -----------------
 const goesTo = (r, space) => (r.location ?? r.html).includes(`/connexion?espace=${space}`);

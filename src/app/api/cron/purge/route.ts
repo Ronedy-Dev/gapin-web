@@ -1,10 +1,11 @@
 import { isCronRequest } from "@/server/cron";
 import { ApiError, fromDb, handle, json } from "@/server/http";
+import { purgePhotos } from "@/server/photo-purge";
 import { adminClient } from "@/server/supabase-admin";
 
 type Due = { id: string; front_key: string; back_key: string | null; selfie_key: string };
 
-// Appelée une fois par jour (vercel.json) : pièces arrivées à échéance, ménage, puis invitations à noter
+// Appelée une fois par jour (vercel.json) : pièces échues, ménage, invitations à noter, puis photos sans usage
 export const GET = handle(async (request: Request) => {
   if (!isCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     throw new ApiError(401, "unauthorized");
@@ -26,10 +27,12 @@ export const GET = handle(async (request: Request) => {
   if (done.error) throw fromDb(done.error);
   const erased = await admin.rpc("erase_closed_accounts"); // comptes fermés depuis plus de 30 jours
   if (erased.error) throw fromDb(erased.error);
-  // En dernier et sans bloquer le ménage : une invitation manquée repart au passage suivant
+  // Sans bloquer le ménage : une invitation manquée repart au passage suivant
   const invited = await admin.rpc("invite_reviews");
   if (invited.error) console.error("invite_reviews_error", invited.error.code);
+  const photos = await purgePhotos(); // en dernier : après les comptes effacés
   return json({
+    ...photos,
     review_invites: invited.data ?? 0,
     purged,
     accounts_erased: erased.data,

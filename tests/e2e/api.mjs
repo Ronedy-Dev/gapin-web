@@ -1208,6 +1208,25 @@ check("compte fermé", done.value?.ok === true, done.reply.slice(0, 300));
 page = await site.get("/mon-espace");
 check("compte fermé : déconnecté", !page.text.includes("Ana"));
 
+// --- Ménage des photos : seul ce qui ne reviendra pas est effacé du stockage ---------------------
+const photoFiles = async () => (await admin.storage.from("products").list(`${S}/${product}`)).data.map((f) => f.name);
+const cron = () => api("/api/cron/purge", { token: process.env.CRON_SECRET, method: "GET" });
+sql(`update public.sellers set status = 'suspended' where id = '${S}'`);
+expect("ménage, boutique suspendue", await cron(), 200);
+check("boutique suspendue : photo gardée", (await photoFiles()).includes("essai.webp"));
+sql(`update public.products set deleted_at = now() - interval '2 days' where id = '${product}'`);
+expect("ménage, boutique signalée", await cron(), 200);
+check("signalement ouvert : photo gardée comme preuve", (await photoFiles()).includes("essai.webp"));
+sql(`update public.reports set status = 'closed' where target_id = '${S}'`);
+const swept = await cron();
+check(
+  "produit supprimé : fichier et ligne effacés",
+  swept.body.photos_purged >= 1 &&
+    !(await photoFiles()).includes("essai.webp") &&
+    sql(`select count(*) from public.product_images where storage_key = '${key}'`) === "0",
+  JSON.stringify(swept.body),
+);
+
 const missing = await fetch(`${APP}/page-inconnue`);
 check("page introuvable en français", missing.status === 404 && (await missing.text()).includes("Page introuvable"));
 

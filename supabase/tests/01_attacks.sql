@@ -568,6 +568,49 @@ set local role authenticated; select t.login(:'essai');
 select t.eq('export : la boutique y est', $q$select public.export_my_data()->'boutique'->>'nom'$q$, 'Essai');
 select t.eq('export : les accords y sont', $q$select (jsonb_array_length(public.export_my_data()->'accords') > 0)::text$q$, 'true');
 
+-- 11 bis. Photos sans usage : on n'efface que ce qui ne reviendra pas -----------------------
+reset role; set local session_replication_role = replica;
+insert into public.products (id, seller_id, category_id, title, status, deleted_at) select v.id::uuid, :'sw', :'cat', v.id, v.status, v.del
+  from (values ('00000000-0000-4000-8000-0000000000a1', 'active', now() - interval '2 days'),
+               ('00000000-0000-4000-8000-0000000000a2', 'active', now() - interval '1 hour'),
+               ('00000000-0000-4000-8000-0000000000a3', 'removed', null),
+               ('00000000-0000-4000-8000-0000000000a4', 'active', now() - interval '2 days')) v(id, status, del);
+insert into public.product_images (product_id, storage_key, position)
+  select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-4000-8000-0000000000aa/00000000-0000-4000-8000-0000000000aa/' || k || '.webp', 0 from unnest(array['a1','a2','a3','a4']) k;
+insert into storage.objects (bucket_id, name, created_at)
+  select 'products', '00000000-0000-4000-8000-0000000000aa/00000000-0000-4000-8000-0000000000aa/' || k || '.webp', now() - interval '2 days' from unnest(array['a1','a2','a3','a4','vieil-orphelin']) k;
+insert into storage.objects (bucket_id, name) values ('products', '00000000-0000-4000-8000-0000000000aa/00000000-0000-4000-8000-0000000000aa/' || 'orphelin-recent.webp');
+insert into public.reports (target_type, target_id, reason_id, country_code)
+  select 'product', '00000000-0000-4000-8000-0000000000a4', (select min(id) from public.report_reasons), 'CI';
+set local session_replication_role = origin;
+create function t.due() returns text language sql as $$
+  select string_agg(k, ',' order by k) from (select split_part(x, '/', 3) k from jsonb_array_elements_text(public.photos_to_purge() -> 'keys') x) y
+  where k in ('a1.webp','a2.webp','a3.webp','a4.webp','vieil-orphelin.webp','orphelin-recent.webp') $$;
+grant execute on function t.due() to service_role;
+set local role service_role; select t.login(null);
+select t.eq('à effacer : produit supprimé et vieil orphelin seulement', 'select t.due()', 'a1.webp,vieil-orphelin.webp');
+select public.photos_purged((select array_agg('00000000-0000-4000-8000-0000000000aa/00000000-0000-4000-8000-0000000000aa/' || k || '.webp') from unnest(array['a1','a2','a3','a4']) k));
+reset role;
+select t.eq('seules les lignes mortes disparaissent', $q$select string_agg(split_part(storage_key, '/', 3), ',' order by storage_key) from public.product_images where storage_key ~ '/a[1-4][.]webp$'$q$, 'a2.webp,a3.webp,a4.webp');
+update public.sellers set status = 'suspended' where id = :'sw';
+set local role service_role;
+select t.eq('boutique suspendue : photos gardées', $q$select (t.due() !~ 'a[23]')::text$q$, 'true');
+reset role; update public.reports set status = 'closed' where target_id = '00000000-0000-4000-8000-0000000000a4';
+set local role service_role;
+select t.eq('signalement clos : la photo peut partir', $q$select (t.due() ~ 'a4')::text$q$, 'true');
+reset role; update public.sellers set deleted_at = now() - interval '2 days' where id = :'sw';
+set local role service_role;
+select t.eq('boutique supprimée : toutes ses photos', $q$select (t.due() ~ 'a2.webp,a3.webp,a4.webp')::text$q$, 'true');
+reset role; set local session_replication_role = replica;
+insert into storage.objects (bucket_id, name, created_at) select 'products', 'x' || i, now() - interval '2 days' from generate_series(1, 30) i;
+set local session_replication_role = origin;
+set local role service_role;
+select t.eq('frein : trop d''orphelins, aucun n''est effacé', $q$select (public.photos_to_purge() ->> 'blocked') || ' ' || (t.due() !~ 'orphelin')::text$q$, '32 true');
+set local role authenticated; select t.login(:'e');
+select t.deny('liste des photos à effacer', '42501', 'select public.photos_to_purge()');
+select t.deny('effacer des lignes de photos', '42501', $q$select public.photos_purged(array['a2.webp'])$q$);
+reset role;
+
 -- 12. Contrôles généraux --------------------------------------------------------------------
 set local role authenticated; select t.login(:'e');
 select t.deny('liste de purge', '42501', 'select * from public.identities_to_purge()');

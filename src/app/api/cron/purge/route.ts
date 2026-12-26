@@ -1,10 +1,11 @@
 import { isCronRequest } from "@/server/cron";
 import { ApiError, fromDb, handle, json } from "@/server/http";
+import { purgePhotos } from "@/server/photo-purge";
 import { adminClient } from "@/server/supabase-admin";
 
 type Due = { id: string; front_key: string; back_key: string | null; selfie_key: string };
 
-// Appelée une fois par jour (vercel.json) : pièces arrivées à échéance, puis ménage de la base
+// Appelée une fois par jour (vercel.json) : pièces arrivées à échéance, ménage de la base, puis photos sans usage
 export const GET = handle(async (request: Request) => {
   if (!isCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     throw new ApiError(401, "unauthorized");
@@ -26,7 +27,9 @@ export const GET = handle(async (request: Request) => {
   if (done.error) throw fromDb(done.error);
   const erased = await admin.rpc("erase_closed_accounts"); // comptes fermés depuis plus de 30 jours
   if (erased.error) throw fromDb(erased.error);
+  const photos = await purgePhotos(); // en dernier : après les comptes effacés
   return json({
+    ...photos,
     purged,
     accounts_erased: erased.data,
     remaining: (data as Due[]).length - purged,

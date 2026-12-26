@@ -1044,6 +1044,26 @@ check(
   (await sellerWeb.get("/ma-boutique")).text.includes(shopName),
 );
 sql(`update public.sellers set status = 'verified' where id = '${S}'`);
+// La page ouverte demande l'état de la boutique : il change dès que l'équipe décide
+const stateOf = async (who) => {
+  const res = await who.get("/api/me/state");
+  return { status: res.status, stamp: res.status === 200 ? JSON.parse(res.html).stamp : null };
+};
+const stateBefore = await stateOf(sellerWeb);
+sql(`update public.sellers set status = 'suspended' where id = '${S}'`);
+const stateAfter = await stateOf(sellerWeb);
+check(
+  "état de la boutique : change avec la décision de l'équipe",
+  !!stateBefore.stamp && stateBefore.stamp !== stateAfter.stamp,
+);
+sql(`update public.sellers set status = 'verified' where id = '${S}'`);
+const clientState = await stateOf(site);
+check(
+  "état : un client n'a que celui de son espace",
+  clientState.status === 200 && clientState.stamp.startsWith("client::"),
+);
+check("état : refusé à un visiteur", (await stateOf(browser())).status === 403);
+check("état de l'équipe : refusé sans session d'équipe", (await sellerWeb.get("/equipe/etat")).status === 403);
 await site.act("switchSpace", ["seller"]);
 check("client sans boutique : pas d'espace vendeur", !(await site.get("/ma-boutique")).html.includes(shopName));
 const passerby = browser();

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { btn, cardBox, chip, h1, input, label, Notice } from "@/components/ui";
 import { day, equipe } from "@/i18n/equipe";
 import { requireStaff } from "@/server/staff";
@@ -44,6 +45,7 @@ export default async function Page({ searchParams }: PageProps<"/equipe">) {
   if (error) throw new Error("queue_unavailable");
   return (
     <div className="flex flex-col gap-4">
+      <AutoRefresh url="/equipe/etat" />
       <h1 className={h1}>
         {equipe.queue}
         {shops.length > 0 && ` (${shops.length})`}

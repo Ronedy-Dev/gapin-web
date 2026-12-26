@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { DecisionForm } from "@/components/equipe/decision-form";
 import { CloseShopForm, SanctionForm } from "@/components/equipe/moderation-forms";
 import { btn, chip, h1, h2, Notice, textLink } from "@/components/ui";
@@ -35,6 +36,8 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
     : null;
   return (
     <div className="flex flex-col gap-6">
+      {/* Pièce ou adresse affichées : chaque relecture laisserait une trace de plus, on ne relit pas */}
+      <AutoRefresh url={`/equipe/etat?boutique=${id}`} unlessUrl="[?&](piece|lieu)=1" />
       <Link href="/equipe" prefetch={false} className={`self-start text-sm ${textLink}`}>
         ← {t.back}
       </Link>

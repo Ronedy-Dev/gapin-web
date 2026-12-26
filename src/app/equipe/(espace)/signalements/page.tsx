@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { ReportForm } from "@/components/equipe/moderation-forms";
 import { cardBox, chip, h1, Notice, textLink } from "@/components/ui";
 import { day, equipe } from "@/i18n/equipe";
@@ -18,6 +19,7 @@ export default async function Page() {
   );
   return (
     <div className="flex flex-col gap-4">
+      <AutoRefresh url="/equipe/etat" />
       <h1 className={h1}>
         {t.title}
         {groups.length > 0 && ` (${groups.length})`}

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { t } from "@/i18n";
 import { contactLinks } from "@/lib/contact";
 import { getSession } from "@/server/session";
+import { InstallLink } from "./install-app";
 import { SwitchSpace } from "./switch-space";
 import { Logo } from "./ui";
 
@@ -84,6 +85,7 @@ function Foot({ columns }: { columns: { title: string; links: string[][] }[] }) 
             <Logo white width={120} height={39} />
             <p className="font-titre text-lg leading-snug font-semibold text-white">{t.footer.tagline}</p>
             <p className="text-sm leading-relaxed">{t.footer.safety}</p>
+            <InstallLink />
           </div>
           {columns.map((column) => (
             <nav key={column.title} aria-label={column.title} className="last:max-md:col-span-2">

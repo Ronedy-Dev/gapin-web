@@ -27,5 +27,7 @@ async function team(request: NextRequest, path: string) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp)$).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|hors-ligne$|.*\\.(?:svg|png|jpg|jpeg|webp)$).*)",
+  ],
 };

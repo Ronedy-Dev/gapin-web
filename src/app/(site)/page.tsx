@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CardsSkeleton, ProductCard, SellerCard } from "@/components/cards";
 import { ClosedCountry } from "@/components/closed-country";
+import { InstallCard } from "@/components/install-app";
 import { cardBox, h2, Notice, productGrid, shopGrid } from "@/components/ui";
 import { t } from "@/i18n";
 import { currentCountry } from "@/lib/country";
@@ -14,6 +15,7 @@ async function Content() {
   const [cats, { featured, latest, markets }] = await Promise.all([categories(), home(country.code)]);
   return (
     <>
+      <InstallCard />
       <section className="pt-8 pb-2">
         <p className="mb-2 text-sm font-semibold text-ardoise">{t.slogan}</p>
         <h1 className="font-titre text-[clamp(28px,4vw,42px)] leading-[1.15] font-bold">

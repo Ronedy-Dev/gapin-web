@@ -1294,5 +1294,20 @@ check(
 const missing = await fetch(`${APP}/page-inconnue`);
 check("page introuvable en français", missing.status === 404 && (await missing.text()).includes("Page introuvable"));
 
+// --- Application installable ---------------------------------------------------------------------
+const manifest = await (await fetch(`${APP}/manifest.webmanifest`)).json();
+const icons = await Promise.all(manifest.icons.map(async (i) => (await fetch(APP + i.src)).ok));
+check("manifeste : autonome, icônes servies", manifest.display === "standalone" && icons.every(Boolean));
+const away = await fetch(`${APP}/hors-ligne`);
+check("page hors connexion sans session", away.status === 200 && !away.headers.has("set-cookie"));
+const sw = await (await fetch(`${APP}/sw.js`)).text();
+check("service worker : rien ajouté au stockage après l'installation", !/cache\.put|\.add\(/.test(sw));
+const home = await (await fetch(`${APP}/recherche`)).text();
+const team = await (await fetch(`${APP}/equipe/connexion`)).text();
+check(
+  "manifeste sur le site, pas sur le back-office",
+  home.includes("manifest.webmanifest") && !team.includes("manifest.webmanifest"),
+);
+
 console.log(failed ? `${failed} échec(s)` : "Tout passe");
 process.exit(failed ? 1 : 0);

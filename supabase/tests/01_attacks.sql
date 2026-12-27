@@ -632,6 +632,42 @@ select t.deny('liste des photos à effacer', '42501', 'select public.photos_to_p
 select t.deny('effacer des lignes de photos', '42501', $q$select public.photos_purged(array['a2.webp'])$q$);
 reset role;
 
+-- 11 quater. Boutique fermée : ses coordonnées sont effacées, au bon moment seulement ----------
+reset role; set local session_replication_role = replica;
+insert into auth.users (id, email) select ('00000000-0000-4000-8000-0000000000c' || i)::uuid, 'ferme' || i || '@gapin.test' from generate_series(1, 4) i;
+insert into public.sellers (id, shop_name, slug, country_code, status)
+  select ('00000000-0000-4000-8000-0000000000d' || i)::uuid, 'Fermee ' || i, 'fermee-' || i, 'GA', case i when 4 then 'banned' else 'verified' end from generate_series(1, 4) i;
+insert into private.seller_private (seller_id, user_id, whatsapp_enc, address_enc, location_enc)
+  select ('00000000-0000-4000-8000-0000000000d' || i)::uuid, ('00000000-0000-4000-8000-0000000000c' || i)::uuid,
+    decode(repeat('aa',40),'hex'), decode(repeat('bb',40),'hex'), decode(repeat('cc',40),'hex') from generate_series(1, 4) i;
+set local session_replication_role = origin;
+-- 1, 2 et 3 sont fermées ; 4 est seulement bannie
+update private.seller_private set user_id = null where seller_id in (
+  '00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000d3');
+create function t.kept() returns text language sql security definer as $$
+  select coalesce(string_agg(right(seller_id::text, 1), ',' order by seller_id), '') from private.seller_private
+  where seller_id::text ~ '0000000000d[1-4]$' and whatsapp_enc is not null and address_enc is not null and location_enc is not null $$;
+grant execute on function t.kept() to public;
+set local role authenticated; select t.login(:'e');
+select t.deny('effacer les coordonnées soi-même', '42501', 'select private.erase_closed_shop_contacts()');
+set local role service_role; select t.login(null);
+select t.ok('passage quotidien', 'select public.erase_closed_accounts()');
+select t.eq('fermées du jour : gardées', 'select t.kept()', '1,2,3,4');
+reset role;
+update public.sellers set deleted_at = now() - interval '91 days' where id::text ~ '0000000000d[13]$';
+insert into public.reports (reporter_id, target_type, target_id, reason_id, status)
+  select :'e', 'seller', '00000000-0000-4000-8000-0000000000d3', min(id), 'open' from public.report_reasons;
+set local role service_role;
+select t.ok('passage après 90 jours', 'select public.erase_closed_accounts()');
+select t.eq('90 jours : effacée ; signalée, récente et bannie gardées', 'select t.kept()', '2,3,4');
+reset role;
+delete from auth.users where id = '00000000-0000-4000-8000-0000000000c2';
+update public.reports set status = 'closed' where target_id = '00000000-0000-4000-8000-0000000000d3';
+set local role service_role;
+select t.ok('passage après effacement du compte', 'select public.erase_closed_accounts()');
+select t.eq('compte effacé ou signalement clos : effacées, la bannie reste', 'select t.kept()', '4');
+reset role;
+
 -- 12. Contrôles généraux --------------------------------------------------------------------
 set local role authenticated; select t.login(:'e');
 select t.deny('liste de purge', '42501', 'select * from public.identities_to_purge()');

@@ -16,7 +16,7 @@ export type Identity = {
   back_key: string | null;
   selfie_key: string;
   decision: string | null;
-  whatsapp_enc: string;
+  whatsapp_enc: string | null; // effacé après la fermeture de la boutique
 };
 
 /** La base exige le droit « ids », le pays du vendeur et la double authentification, et journalise CHAQUE appel. */

@@ -102,6 +102,13 @@ Actions sensibles : supprimer son compte ou changer le numéro WhatsApp d’une 
 - Pages publiques : relues au retour sur l’onglet, après une minute d’absence (le catalogue est gardé une minute en cache).
 - Rien quand l’onglet est masqué. Une fiche du back-office qui affiche une pièce ou une adresse n’est jamais relue : chaque affichage est tracé.
 
+## Application installable (PWA)
+
+- `/manifest.webmanifest` (annoncé sur le site, pas sur `/equipe`), icônes dans `public/icons`, tirées de `src/app/icon.png`.
+- Installation : bouton au pied de page, carte sur l'accueil (masquée 60 jours après « Plus tard »). Sur iPhone, le texte explique le menu Partager.
+- `public/sw.js` ne garde que `/hors-ligne` et le logo. **Ne jamais y mettre en cache des pages, des réponses d'API ou des photos** (téléphones partagés, boutiques fermées).
+- Coupure d'urgence : variable `NEXT_PUBLIC_PWA=off` chez l'hébergeur, puis redéployer.
+
 ## Équipe et droits
 
 - 15 droits, des rôles à cocher, et des pays par membre. Tout est vérifié dans la base, jamais seulement à l'écran.

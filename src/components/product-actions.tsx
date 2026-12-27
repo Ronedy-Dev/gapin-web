@@ -140,7 +140,8 @@ function ContactReady({ p, size, onDone }: { p: P; size: string | null; onDone: 
   const chosen = size && `${p.sizeLabel.toLowerCase()} ${size}`;
   function open() {
     // Onglet ouvert pendant le clic, sinon le navigateur le bloque ; rempli dès que le serveur répond
-    const tab = window.open("", "_blank");
+    // Application installée sur iPhone : un onglet vide y reste bloqué, on ouvre WhatsApp directement
+    const tab = "standalone" in navigator && navigator.standalone ? null : window.open("", "_blank");
     start(async () => {
       const result = await contactSeller(p.sellerId, p.id, size).catch(() => ({ error: t.errors.other }));
       if ("error" in result) {

@@ -3,10 +3,15 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ConsentBanner } from "@/components/consent-banner";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { ServiceWorker } from "@/components/install-app";
 import { Providers } from "@/components/providers";
 import { platformStatus } from "@/lib/platform";
 import { t } from "@/i18n";
 import { getSession } from "@/server/session";
+import type { Metadata } from "next";
+
+// Installation proposée sur le site seulement, jamais dans le back-office
+export const metadata: Metadata = { manifest: "/manifest.webmanifest", appleWebApp: { title: "Gapin" } };
 
 async function loginOptions() {
   const status = await platformStatus();
@@ -38,6 +43,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       </main>
       <Footer />
       <AutoRefresh />
+      <ServiceWorker />
     </Providers>
   );
 }

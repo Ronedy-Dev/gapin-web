@@ -38,6 +38,16 @@ export const fr = {
     legal: "Mentions légales",
     idea: "Idée originale : MAYAYA KOTHO Belvinda Ronedy (MKBR)",
   },
+  pwa: {
+    description: "Trouvez le vendeur d’un produit dans les grands marchés et écrivez-lui sur WhatsApp.",
+    install: "Installer Gapin",
+    why: "Ajoutez Gapin à votre écran d’accueil pour l’ouvrir en un geste.",
+    ios: "Dans Safari, touchez le bouton Partager, puis « Sur l’écran d’accueil ».",
+    confirm: "Installer",
+    later: "Plus tard",
+    offlineTitle: "Pas de connexion",
+    offlineText: "Vérifiez vos données mobiles ou le Wi-Fi. La page reviendra dès que le réseau sera là.",
+  },
   offline: "Vous êtes hors ligne. Les pages déjà ouvertes restent lisibles.",
   welcome: {
     title: "Bienvenue sur Gapin",

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { equipe } from "@/i18n/equipe";
 import { requireStaff } from "@/server/staff";
 import { adminClient } from "@/server/supabase-admin";
+import { sealLink, type LinkType } from "@/server/team-link";
 
 /*
  * Gestion des membres. La clé serveur crée les comptes et les liens ; CHAQUE droit est d'abord
@@ -26,10 +27,10 @@ async function manager() {
 }
 
 /** Le secret est après « # » : il n'apparaît dans aucun journal de serveur. */
-async function linkFor(type: "invite" | "recovery", hash: string) {
+async function linkFor(type: LinkType, hash: string) {
   const h = await headers();
   const origin = h.get("origin") ?? `https://${h.get("host")}`;
-  return `${origin}/equipe/invitation#${type}.${hash}`;
+  return `${origin}/equipe/invitation#${sealLink(type, hash)}`;
 }
 
 const invitation = z.object({

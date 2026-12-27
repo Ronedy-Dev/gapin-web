@@ -223,6 +223,7 @@ select t.staff(:'hr');
 select t.deny('réinitialiser son propre accès', 'own_account', format('select public.reset_staff_access(%L)', :'hr'));
 select t.deny('réinitialiser le super admin', 'not_allowed', format('select public.reset_staff_access(%L)', :'sa'));
 select t.deny('réinitialiser un rôle plus fort', 'not_allowed', format('select public.reset_staff_access(%L)', :'mod'));
+select t.deny('rétrograder un rôle plus fort', 'not_allowed', format('select public.set_staff(%L, ''20000000-0000-4000-8000-000000000002'', ''{GA}'', ''active'')', :'mod'));
 select t.deny('annuler un membre déjà actif', 'bad_status', format('select public.cancel_invite(%L)', :'new'));
 select t.ok('réinitialiser un membre de son pays', format('select public.reset_staff_access(%L)', :'new'));
 reset role;
@@ -256,6 +257,7 @@ select t.deny('chemin d''image qui remonte d''un dossier', 'product_images_key_f
 select t.deny('dépôt direct d''une photo sans passer par le serveur', '42501|row-level security', $q$insert into storage.objects (bucket_id, name) values ('products', 'a/b.webp')$q$);
 select t.ok('29 produits de plus', format($q$do $d$ begin for i in 1..29 loop insert into public.products (seller_id,category_id,title) values (%L,%L,'Produit '||i); end loop; end $d$$q$, :'sv', :'cat'));
 select t.deny('31e produit au Gabon', 'quota_products', format($q$insert into public.products (seller_id,category_id,title) values (%L,%L,'trop')$q$, :'sv', :'cat'));
+select t.deny('liste de tailles démesurée', 'products_lists_size', $q$update public.products set sizes = array[repeat('x', 4000)]$q$);
 select t.login(:'w');
 select t.deny('W modifie les produits de V', '0', 'update public.products set price = 1');
 select t.deny('W supprime les images de V', '0', 'delete from public.product_images');
@@ -301,6 +303,10 @@ select t.deny('avis avant 24 h', 'no_eligible_contact', $q$select public.create_
 select t.deny('avis en écriture directe', '42501', format($q$insert into public.reviews (seller_id,product_id,rating) values (%L,'00000000-0000-4000-8000-0000000000f1',5)$q$, :'sv'));
 select t.ok('suivre une boutique', format('insert into public.follows (user_id, seller_id) values (%L, %L)', :'c', :'sv'));
 select t.eq('compteur d''abonnés', format('select followers_count from public.sellers where id = %L', :'sv'), '1');
+select t.ok('se désabonner puis se réabonner', format('delete from public.follows where seller_id = %1$L; insert into public.follows (user_id, seller_id) values (%2$L, %1$L)', :'sv', :'c'));
+reset role;
+select t.eq('un seul avis au vendeur par client et par jour', $q$select count(*) from public.notifications where kind = 'follower'$q$, '1');
+set local role authenticated; select t.login(:'c');
 set local role service_role; select t.login(null);
 select t.eq('pas d''invitation à noter avant 24 h', 'select public.invite_reviews()', '0');
 reset role; update public.contacts set created_at = now() - interval '25 hours';

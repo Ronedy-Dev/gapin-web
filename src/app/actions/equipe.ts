@@ -6,6 +6,7 @@ import { equipe as t } from "@/i18n/equipe";
 import { authClient, clientIp } from "@/server/login";
 import { requireStaff, teamClient } from "@/server/staff";
 import { adminClient } from "@/server/supabase-admin";
+import { openLink } from "@/server/team-link";
 import { allowTry, attempts, stateOf } from "@/server/team-login";
 import { isHuman } from "@/server/turnstile";
 import type { TeamLogin } from "@/components/equipe/login-form";
@@ -122,20 +123,21 @@ export type Accepted = { error?: string };
 
 /** Lien d'invitation ou de réinitialisation : le membre choisit son mot de passe, puis se connecte normalement. */
 export async function acceptLink(_prev: Accepted, form: FormData): Promise<Accepted> {
-  const link = /^(invite|recovery)\.([A-Za-z0-9_-]{20,200})$/.exec(field(form, "link"));
+  const link = openLink(field(form, "link"));
   if (!link) return { error: t.invitation.invalid };
   const password = String(form.get("password") ?? "");
   // Vérifié AVANT d'utiliser le lien, qui ne sert qu'une fois
   if (password.length < 12 || password.length > 72) return { error: t.invitation.short };
   if (password !== form.get("confirm")) return { error: t.invitation.mismatch };
-  const [, type, token_hash] = link;
   const { data, error } = await authClient(await clientIp()).auth.verifyOtp({
-    type: type as "invite" | "recovery",
-    token_hash: token_hash!,
+    type: link.type,
+    token_hash: link.hash,
   });
   if (error || !data.session) return { error: t.invitation.invalid };
   const state = await stateOf(data.session.access_token);
+  // Une invitation ou une réinitialisation n'a plus aucun appareil : sinon, le mot de passe ne change pas ici
   const done =
+    !data.session.user.factors?.some((f) => f.status === "verified") &&
     state === "password_required" &&
     !(await adminClient().auth.admin.updateUserById(data.session.user.id, { password })).error;
   await adminClient().auth.admin.signOut(data.session.access_token, "local");

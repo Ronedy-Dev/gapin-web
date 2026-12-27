@@ -99,7 +99,7 @@ export default async function Page({ params, searchParams }: PageProps<"/equipe/
               <Info name={t.identity}>{t.types[shop.identity.type] ?? shop.identity.type}</Info>
               <Info name={t.expiry}>{shop.identity.expiry ? day(shop.identity.expiry) : t.noExpiry}</Info>
               {identity && <Info name={t.number}>{identity.number}</Info>}
-              {identity && <Info name={t.whatsapp}>{identity.whatsapp}</Info>}
+              {identity && <Info name={t.whatsapp}>{identity.whatsapp ?? t.none}</Info>}
             </dl>
             {identity ? (
               <>

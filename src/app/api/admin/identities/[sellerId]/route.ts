@@ -10,7 +10,7 @@ export const GET = handle(async (request: Request, { params }: { params: Promise
   return json({
     type: identity.id_type,
     number: openText(idNumberContext(sellerId), identity.id_number_enc),
-    whatsapp: openText(whatsappContext(sellerId), identity.whatsapp_enc),
+    whatsapp: identity.whatsapp_enc ? openText(whatsappContext(sellerId), identity.whatsapp_enc) : null,
     expiry: identity.id_expiry,
     decision: identity.decision,
     sides: ["front", ...(identity.back_key ? ["back"] : []), "selfie"],

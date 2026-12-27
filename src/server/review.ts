@@ -43,7 +43,7 @@ export async function identityDetails(supabase: SupabaseClient<Database>, seller
   const identity = await openIdentity(supabase, sellerId);
   return {
     number: openText(idNumberContext(sellerId), identity.id_number_enc),
-    whatsapp: openText(whatsappContext(sellerId), identity.whatsapp_enc),
+    whatsapp: identity.whatsapp_enc ? openText(whatsappContext(sellerId), identity.whatsapp_enc) : null,
     sides: SIDES.filter((side) => identity[`${side}_key`]),
   };
 }
